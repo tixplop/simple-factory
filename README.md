@@ -1,0 +1,42 @@
+# Simple Factory — plugin Claude Code
+
+Des spécifications en entrée, un produit testé et versionné en sortie ; amélioré ensuite par de simples propositions. Ce fichier n'est lu par aucun agent.
+
+## Installation
+```bash
+git clone git@github.com:tixplop/simple-factory.git
+claude --plugin-dir ./simple-factory
+```
+Vérification : `claude plugin validate ./simple-factory`.
+
+## Utilisation
+1. Poser la spec : `/factory:ideate <idée en une phrase>` (atelier interactif : tu tranches chaque choix, la spec s'écrit au fil de l'eau dans `project/specs/` ; un atelier interrompu se reprend sans argument). Ou déposer directement les spécifications dans `project/specs/`.
+2. `/factory:build` : construction autonome, livraison `v0.1.0` taguée dans `<slug-projet>/`, à la racine (slug tiré du nom du projet). **Seule exception à l'autonomie : la stack**, proposée par l'architecte et tranchée par toi.
+3. `/factory:improve <proposition>` : une phrase suffit ; plusieurs se séparent par `;`. Nouvelle version taguée.
+
+Une construction interrompue se reprend en relançant la même commande.
+
+## Fonctionnement
+| Agent | Modèle · effort | Rôle |
+|---|---|---|
+| architect | opus · high | specs ou proposition → REQ ; propose la stack ; découpe en tâches ; re-planifie une tâche bloquée |
+| developer | sonnet · medium | une tâche : tests d'abord, puis code, jusqu'au vert |
+| reviewer | opus · medium, lecture seule | relit le diff à froid : tests réels, conformité, correction, sécurité |
+
+Boucle, tâche par tâche : developer → reviewer → (2 corrections au plus) → commit. Une tâche qui échoue est re-planifiée une fois, puis laissée `bloquée` ; le reste continue. Livraison : suite complète verte → tag.
+
+Mémoire (`project/factory/`) : `spec.md` (REQ et critères d'acceptation), `plan.md` (commandes et tâches), `decisions.md` (stack et décisions structurantes). L'historique, c'est `git log` et les tags de `<slug-projet>/`.
+
+## Quand la complexifier
+N'ajouter un élément que sur un signe observé :
+
+| Signe observé | Piste |
+|---|---|
+| Le reviewer trouve souvent des tests trop complaisants | agent `qa-engineer` (tests écrits par un autre agent que le code) |
+| Des choix de stack ou d'architecture regrettés | agent `decision-critic` (contre-expertise) |
+| Les sorties de tests gonflent le contexte | `factory-fx run` (sorties condensées, log sur disque) |
+| L'atelier manque de contradiction | experts séparés dans `/factory:ideate` (`idea-challenger`, `ux-designer`…) |
+| Des bugs dont la cause est difficile à trouver | agent `diagnostician` |
+| Construction trop lente sur de gros produits | vagues de tâches en parallèle |
+| Produit trop gros pour un seul dépôt | mode suite |
+| Envie que la factory trouve elle-même les améliorations | `/factory:audit` |

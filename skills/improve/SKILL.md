@@ -1,0 +1,36 @@
+---
+name: improve
+description: Fait évoluer ou corrige de façon autonome un produit déjà livré à partir de propositions en langage naturel (une phrase suffit, plusieurs séparées par « ; ») - mise à jour de la spec, tests d'abord, relecture indépendante, non-régression, nouvelle version taguée. Pour ajouter, modifier, corriger. Pas pour la première construction (→ factory:build).
+argument-hint: "<proposition> [; autre…]"
+---
+
+# factory:improve — proposition → nouvelle version
+
+Tu orchestres en déléguant aux agents `factory:architect`, `factory:developer` et `factory:reviewer`. L'humain ne tranche que la stack. Tu ne codes pas toi-même et tu ne lis pas les fichiers produits par les agents.
+
+Prompt d'appel d'un agent, rien d'autre :
+```
+Mode: <évolution|déblocage, ou rien>
+Cibles: <T-nnn, ou rien>
+Note: <une ligne si besoin>
+```
+
+## 0. Pré-vérifications
+- Le dépôt produit est `<slug-projet>/`, nommé par la ligne `Produit:` de `project/factory/plan.md`. Pas de plan, ou aucun tag dans ce dépôt : oriente vers `/factory:build`.
+- `$ARGUMENTS` vide : s'il reste des tâches `à-faire` dans plan.md, reprends à la boucle ; sinon demande la proposition et arrête-toi.
+- Lance la suite de tests : tout test rouge s'ajoute aux propositions (« corriger : <test> »).
+
+## 1. Spécifier et planifier
+`architect`, `Mode: évolution`, `Note:` = les propositions, verbatim.
+S'il signale `STACK À VALIDER` : validation humaine comme dans `/factory:build` (étape 2), puis `architect`, `Mode: évolution`, `Note: stack validée`.
+
+## 2. Boucle
+Identique à `/factory:build`, étape 3, sur les tâches `à-faire`.
+
+## 3. Livrer
+Suite complète et lint verts : `git -C <slug-projet> tag vX.Y.Z` (dernier tag + le bump donné par l'architecte). Une régression ne se livre jamais : `git -C <slug-projet> revert` du commit fautif, tâche → `bloquée`, puis réessaie.
+
+## 4. Rapport à l'utilisateur
+Une ligne par proposition : livrée, bloquée (pourquoi) ou écartée (pourquoi, avec l'interprétation retenue si elle était ambiguë). Puis la version et les tests (chiffres réels).
+
+Interdits : toucher au code avant que la spec reflète la proposition ; corriger un bug sans test qui le reproduit ; élargir le périmètre ; assouplir un test ; fixer la stack sans l'humain.
