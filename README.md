@@ -3,6 +3,17 @@
 Des spécifications en entrée, un produit testé et versionné en sortie ; amélioré ensuite par de simples propositions. Ce fichier n'est lu par aucun agent.
 
 ## Installation
+Depuis le marketplace (dans Claude Code) :
+```
+/plugin install factory --marketplace tixplop/simple-factory
+```
+Ou, sur une version plus ancienne de Claude Code :
+```
+/plugin marketplace add tixplop/simple-factory
+/plugin install factory@simple-factory
+```
+
+En local, pour développer le plugin :
 ```bash
 git clone git@github.com:tixplop/simple-factory.git
 claude --plugin-dir ./simple-factory

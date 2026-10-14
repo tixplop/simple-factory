@@ -1,0 +1,21 @@
+{
+  "name": "simple-factory",
+  "owner": {
+    "name": "spela"
+  },
+  "metadata": {
+    "description": "Marketplace du plugin Simple Factory : des spécifications à un produit testé et versionné."
+  },
+  "plugins": [
+    {
+      "name": "factory",
+      "source": "./",
+      "description": "Software factory minimale : des spécifications en entrée, un produit testé et versionné en sortie, amélioré ensuite par de simples propositions.",
+      "author": {
+        "name": "spela"
+      },
+      "license": "UNLICENSED",
+      "keywords": ["simple-factory", "software-factory", "agents", "tdd", "autonomous"]
+    }
+  ]
+}
