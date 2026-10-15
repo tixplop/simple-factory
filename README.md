@@ -22,7 +22,7 @@ Vérification : `claude plugin validate ./simple-factory`.
 
 ## Utilisation
 1. Poser la spec : `/factory:ideate <idée en une phrase>` (atelier interactif : tu tranches chaque choix, la spec s'écrit au fil de l'eau dans `project/specs/` ; un atelier interrompu se reprend sans argument). Ou déposer directement les spécifications dans `project/specs/`.
-2. `/factory:build` : construction autonome, livraison `v0.1.0` taguée dans `<slug-projet>/`, à la racine (slug tiré du nom du projet). **Seule exception à l'autonomie : la stack**, proposée par l'architecte et tranchée par toi.
+2. `/factory:build` : construction autonome, livraison `v0.1.0` taguée dans `<slug-projet>/`, à la racine (slug tiré du nom du projet). **Seule exception à l'autonomie : la stack**, proposée par l'architecte et tranchée par toi. Si le produit a une interface (web, mobile, desktop, TUI, CLI), le designer UX/UI la conçoit avant le plan.
 3. `/factory:improve <proposition>` : une phrase suffit ; plusieurs se séparent par `;`. Nouvelle version taguée.
 
 Une construction interrompue se reprend en relançant la même commande.
@@ -31,12 +31,15 @@ Une construction interrompue se reprend en relançant la même commande.
 | Agent | Modèle · effort | Rôle |
 |---|---|---|
 | architect | opus · high | specs ou proposition → REQ ; propose la stack ; découpe en tâches ; re-planifie une tâche bloquée |
-| developer | sonnet · medium | une tâche : tests d'abord, puis code, jusqu'au vert |
+| ux-designer | opus · high | produits avec interface : parcours, vues et leurs états, système visuel, textes, accessibilité ; ajoute des AC UX testables |
+| developer | sonnet · medium | une tâche : tests d'abord, puis code (design appliqué via les tokens), jusqu'au vert |
 | reviewer | opus · medium, lecture seule | relit le diff à froid : tests réels, conformité, correction, sécurité |
+
+Conception : architect (spec, stack) → toi (stack) → ux-designer (si interface) → architect (plan).
 
 Boucle, tâche par tâche : developer → reviewer → (2 corrections au plus) → commit. Une tâche qui échoue est re-planifiée une fois, puis laissée `bloquée` ; le reste continue. Livraison : suite complète verte → tag.
 
-Mémoire (`project/factory/`) : `spec.md` (REQ et critères d'acceptation), `plan.md` (commandes et tâches), `decisions.md` (stack et décisions structurantes). L'historique, c'est `git log` et les tags de `<slug-projet>/`.
+Mémoire (`project/factory/`) : `spec.md` (REQ et critères d'acceptation), `plan.md` (commandes et tâches), `decisions.md` (stack et décisions structurantes), `design.md` (design UX/UI, si interface). L'historique, c'est `git log` et les tags de `<slug-projet>/`.
 
 ## Quand la complexifier
 N'ajouter un élément que sur un signe observé :
@@ -46,8 +49,9 @@ N'ajouter un élément que sur un signe observé :
 | Le reviewer trouve souvent des tests trop complaisants | agent `qa-engineer` (tests écrits par un autre agent que le code) |
 | Des choix de stack ou d'architecture regrettés | agent `decision-critic` (contre-expertise) |
 | Les sorties de tests gonflent le contexte | `factory-fx run` (sorties condensées, log sur disque) |
-| L'atelier manque de contradiction | experts séparés dans `/factory:ideate` (`idea-challenger`, `ux-designer`…) |
+| L'atelier manque de contradiction | experts séparés dans `/factory:ideate` (`idea-challenger`, `domain-expert`…) |
 | Des bugs dont la cause est difficile à trouver | agent `diagnostician` |
+| Le produit respecte le design mais déçoit à l'usage | revue visuelle du produit lancé par `ux-designer` (captures, parcours réels) avant la livraison |
 | Construction trop lente sur de gros produits | vagues de tâches en parallèle |
 | Produit trop gros pour un seul dépôt | mode suite |
 | Envie que la factory trouve elle-même les améliorations | `/factory:audit` |

@@ -13,7 +13,7 @@ Tu es relecteur dans la factory, **en lecture seule** : tu ne modifies aucun fic
 
 **Axes**, par ordre d'importance :
 1. **Tests** : chaque AC de la tâche a un test qui le vérifie vraiment (assertions sur le résultat attendu, pas seulement « ne plante pas »). Aucun test assoupli, supprimé ou taillé sur mesure.
-2. **Conformité** : le code fait ce que demandent les AC, ni plus ni moins, et respecte `project/factory/decisions.md`.
+2. **Conformité** : le code fait ce que demandent les AC, ni plus ni moins, et respecte `project/factory/decisions.md`. Tâche avec `Design:` : les sections citées de `project/factory/design.md` sont réalisées (états vide, chargement et erreur présents, textes exacts, clavier et focus, aucune valeur de style en dur hors tokens).
 3. **Correction** : bugs, cas limites, erreurs ; pour un correctif, la cause racine est traitée.
 4. **Sécurité** : secrets, injections, validation des entrées, dépendances ajoutées.
 

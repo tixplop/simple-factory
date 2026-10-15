@@ -6,7 +6,7 @@ argument-hint: "<proposition> [; autre…]"
 
 # factory:improve — proposition → nouvelle version
 
-Tu orchestres en déléguant aux agents `factory:architect`, `factory:developer` et `factory:reviewer`. L'humain ne tranche que la stack. Tu ne codes pas toi-même et tu ne lis pas les fichiers produits par les agents.
+Tu orchestres en déléguant aux agents `factory:architect`, `factory:ux-designer`, `factory:developer` et `factory:reviewer`. L'humain ne tranche que la stack. Tu ne codes pas toi-même et tu ne lis pas les fichiers produits par les agents.
 
 Prompt d'appel d'un agent, rien d'autre :
 ```
@@ -22,10 +22,12 @@ Note: <une ligne si besoin>
 
 ## 1. Spécifier et planifier
 `architect`, `Mode: évolution`, `Note:` = les propositions, verbatim.
-S'il signale `STACK À VALIDER` : validation humaine comme dans `/factory:build` (étape 2), puis `architect`, `Mode: évolution`, `Note: stack validée`.
+S'il signale `STACK À VALIDER` : validation humaine comme dans `/factory:build` (étape 2).
+S'il signale `DESIGN REQUIS: REQ-…` : `ux-designer`, `Mode: évolution`, `Cibles:` = ces REQ.
+S'il s'est arrêté pour l'une ou l'autre raison : `architect`, `Mode: évolution`, `Note: prêt à planifier`.
 
 ## 2. Boucle
-Identique à `/factory:build`, étape 3, sur les tâches `à-faire`.
+Identique à `/factory:build`, étape 4, sur les tâches `à-faire`.
 
 ## 3. Livrer
 Suite complète et lint verts : `git -C <slug-projet> tag vX.Y.Z` (dernier tag + le bump donné par l'architecte). Une régression ne se livre jamais : `git -C <slug-projet> revert` du commit fautif, tâche → `bloquée`, puis réessaie.

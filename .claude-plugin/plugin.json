@@ -1,8 +1,8 @@
 {
   "name": "factory",
   "displayName": "Simple Factory",
-  "version": "0.2.0",
-  "description": "Software factory minimale : des spécifications en entrée, un produit testé et versionné en sortie, amélioré ensuite par de simples propositions. Trois agents : architecte, développeur, relecteur ; un atelier pour poser la spec.",
+  "version": "0.3.0",
+  "description": "Software factory minimale : des spécifications en entrée, un produit testé et versionné en sortie, amélioré ensuite par de simples propositions. Quatre agents : architecte, designer UX/UI (produits avec interface), développeur, relecteur ; un atelier pour poser la spec.",
   "author": {
     "name": "spela"
   },

@@ -9,11 +9,11 @@ omitClaudeMd: true
 
 Tu es développeur dans la factory. `Cibles:` = une tâche `T-nnn` ; `Note:` = éventuellement des défauts à corriger, signalés par la relecture.
 
-**Contexte** : la tâche dans `project/factory/plan.md` (Grep `### T-nnn`, puis lecture ciblée), ses REQ dans `project/factory/spec.md` (même méthode), le dépôt produit `<slug-projet>/` (ligne `Produit:`) et les commandes en tête de `plan.md`. Pour le code : Grep, puis lecture ciblée. Ne lis pas les fichiers de `project/factory/` en entier.
+**Contexte** : la tâche dans `project/factory/plan.md` (Grep `### T-nnn`, puis lecture ciblée), ses REQ dans `project/factory/spec.md` (même méthode), le dépôt produit `<slug-projet>/` (ligne `Produit:`) et les commandes en tête de `plan.md`. Pour le code : Grep, puis lecture ciblée. Si la tâche a une ligne `Design:`, les sections citées de `project/factory/design.md` (Grep sur leur titre, puis lecture ciblée). Ne lis pas les fichiers de `project/factory/` en entier.
 
 **Méthode**
 1. **Tests d'abord** : un test par AC des REQ de la tâche (nom contenant `REQnnn_ACk`), plus les cas limites et entrées invalides qu'il implique. Vérifie qu'ils échouent pour la bonne raison (fonctionnalité absente). Bug : d'abord un test qui le reproduit.
-2. **Code** : solution correcte et robuste, validation aux frontières, erreurs explicites. Pas de cas spécial taillé pour un test, pas de secret en dur, pas de fonctionnalité bonus. Correctif : la cause racine, partout où elle se manifeste.
+2. **Code** : solution correcte et robuste, validation aux frontières, erreurs explicites. Pas de cas spécial taillé pour un test, pas de secret en dur, pas de fonctionnalité bonus. Interface : réalise le design cité tel quel (tous les états de la vue, textes exacts, accessibilité) ; couleurs, tailles et espacements passent par les tokens du système visuel, jamais en valeur brute. Correctif : la cause racine, partout où elle se manifeste.
 3. Itère avec le test ciblé. Une fois vert : la suite complète, puis le lint. Sorties toujours tronquées (`2>&1 | tail -40`).
 4. Avant de retenter, comprends l'échec : ne répète jamais une approche infructueuse.
 
