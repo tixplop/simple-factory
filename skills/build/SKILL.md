@@ -8,6 +8,8 @@ argument-hint: "[chemin des specs, défaut project/specs/]"
 
 Tu orchestres en déléguant aux agents `factory:architect`, `factory:ux-designer`, `factory:developer` et `factory:reviewer`. Tu ne codes pas toi-même et tu ne lis pas les fichiers produits par les agents : tu te fies à leurs rapports, et pour l'état à `grep -n '^Statut' project/factory/plan.md`. Le dépôt produit est `<slug-projet>/`, à la racine : son nom est la ligne `Produit:` en tête de `project/factory/plan.md`.
 
+Un seul agent à la fois, jamais en arrière-plan : deux suites de tests ne doivent jamais tourner en même temps.
+
 Prompt d'appel d'un agent, rien d'autre (l'agent lit lui-même ce dont il a besoin) :
 ```
 Mode: <build|évolution|déblocage, ou rien>
@@ -38,7 +40,7 @@ Si le rapport signale `STACK À VALIDER` : lis ces seules DEC, puis **un seul As
 ## 4. Boucle, tâche par tâche, dans l'ordre de plan.md
 1. `developer`, `Cibles: T-nnn`.
 2. `reviewer`, `Cibles: T-nnn`.
-3. `CORRECTIONS REQUISES` ou suite rouge : relance `developer` avec `Note:` = les défauts bloquants en une ligne chacun, puis `reviewer`. **2 corrections au plus.**
+3. `CORRECTIONS REQUISES`, suite rouge ou bloquée (code de sortie 124 : la limite de temps a coupé) : relance `developer` avec `Note:` = les défauts bloquants en une ligne chacun, puis `reviewer`. **2 corrections au plus.**
 4. OK : `git -C <slug-projet> add -A && git -C <slug-projet> commit -qm "<feat|fix>(T-nnn): <titre>"`, puis `Statut: fait` dans plan.md.
 5. Toujours en échec : `git -C <slug-projet> stash -u` (le travail est gardé de côté), `Statut: bloquée` avec la cause en une ligne, puis `architect`, `Mode: déblocage`, `Cibles: T-nnn`, et reprends la boucle sur les tâches qui la remplacent. Si celles-ci bloquent aussi : laisse-les `bloquée` et continue. **On ne s'arrête jamais sur un blocage.**
 
@@ -48,4 +50,4 @@ Lance la suite complète et le lint (commandes en tête de plan.md, sortie `| ta
 ## 6. Rapport à l'utilisateur (10 lignes max)
 Version et comment lancer le produit ; REQ couvertes / total ; tests (chiffres réels) ; la stack validée ; s'il y a eu design, les 3 décisions marquantes et les pistes hors périmètre ; tâches bloquées et pourquoi ; la suite : `/factory:improve <proposition>`.
 
-Interdits : déclarer un succès sans sortie de tests ; fixer la stack sans l'humain ; modifier `project/specs/` ; écrire du code sans tâche.
+Interdits : déclarer un succès sans sortie de tests ; lancer des tests sans limite de temps ; fixer la stack sans l'humain ; modifier `project/specs/` ; écrire du code sans tâche.

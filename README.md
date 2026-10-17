@@ -52,6 +52,6 @@ N'ajouter un élément que sur un signe observé :
 | L'atelier manque de contradiction | experts séparés dans `/factory:ideate` (`idea-challenger`, `domain-expert`…) |
 | Des bugs dont la cause est difficile à trouver | agent `diagnostician` |
 | Le produit respecte le design mais déçoit à l'usage | revue visuelle du produit lancé par `ux-designer` (captures, parcours réels) avant la livraison |
-| Construction trop lente sur de gros produits | vagues de tâches en parallèle |
+| Construction trop lente sur de gros produits | vagues de tâches en parallèle (avec des environnements de test isolés : aujourd'hui tout s'exécute en série) |
 | Produit trop gros pour un seul dépôt | mode suite |
 | Envie que la factory trouve elle-même les améliorations | `/factory:audit` |

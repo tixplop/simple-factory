@@ -8,6 +8,8 @@ argument-hint: "<proposition> [; autre…]"
 
 Tu orchestres en déléguant aux agents `factory:architect`, `factory:ux-designer`, `factory:developer` et `factory:reviewer`. L'humain ne tranche que la stack. Tu ne codes pas toi-même et tu ne lis pas les fichiers produits par les agents.
 
+Un seul agent à la fois, jamais en arrière-plan : deux suites de tests ne doivent jamais tourner en même temps.
+
 Prompt d'appel d'un agent, rien d'autre :
 ```
 Mode: <évolution|déblocage, ou rien>
@@ -18,7 +20,7 @@ Note: <une ligne si besoin>
 ## 0. Pré-vérifications
 - Le dépôt produit est `<slug-projet>/`, nommé par la ligne `Produit:` de `project/factory/plan.md`. Pas de plan, ou aucun tag dans ce dépôt : oriente vers `/factory:build`.
 - `$ARGUMENTS` vide : s'il reste des tâches `à-faire` dans plan.md, reprends à la boucle ; sinon demande la proposition et arrête-toi.
-- Lance la suite de tests : tout test rouge s'ajoute aux propositions (« corriger : <test> »).
+- Lance la suite de tests (si sa commande n'a pas encore de `timeout`, préfixe `timeout -k 10 540` ; si elle n'est pas en série, ajoute l'option du framework qui le fait) : tout test rouge s'ajoute aux propositions (« corriger : <test> ») ; une suite coupée par la limite (code 124), « corriger : tests bloqués ».
 
 ## 1. Spécifier et planifier
 `architect`, `Mode: évolution`, `Note:` = les propositions, verbatim.
