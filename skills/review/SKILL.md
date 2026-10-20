@@ -1,0 +1,30 @@
+---
+name: review
+description: Lance à la demande une revue de projet d'un produit de la factory - qualité, stabilité, sécurité - et écrit le rapport par sévérité dans project/reviews/. Périmètre au choix (dépôt entier, depuis un tag) ; par défaut, ce qui n'est pas encore livré, ou tout le dépôt si rien n'a changé depuis le dernier tag. Ne modifie pas le code, ne tague pas.
+argument-hint: "[dépôt entier | <tag> | <tag>..<ref>] [slug]"
+---
+
+# factory:review — revue de projet à la demande
+
+Tu délègues à l'agent `factory:release-reviewer`. Tu ne modifies aucun fichier, tu ne commites ni ne tagues rien, tu ne lis pas le rapport : tu te fies au retour de l'agent.
+
+## 0. Pré-vérifications
+- Pas de `project/factory/plan.md`, ou pas de ligne `Produit:` en tête : aucun produit à relire ici ; oriente vers `/factory:build` et arrête-toi.
+- Le dépôt produit est `<slug-projet>/`, nommé par cette ligne. Absent ou sans commit : dis-le et arrête-toi.
+- `git -C <slug-projet> status --porcelain` non vide : préviens que les modifications non commitées ne seront pas relues, et continue.
+
+## 1. Périmètre, version, slug
+Dans `$ARGUMENTS` : un périmètre (`dépôt entier`, `<tag>`, `<tag>..<ref>`), puis un slug éventuel.
+- **Périmètre** : celui donné (`<tag>` seul vaut `<tag>..HEAD` ; vérifie que le tag ou la ref existe avec `git -C <slug-projet> rev-parse --verify`, sinon liste les tags et arrête-toi). Sinon : dernier tag (`git -C <slug-projet> describe --tags --abbrev=0`) ; s'il pointe sur HEAD ou s'il n'y en a pas, `dépôt entier` ; sinon `<dernier tag>..HEAD`.
+- **Version** : `git -C <slug-projet> describe --tags --always` (un tag exact = version livrée ; `vX.Y.Z-n-g<hash>` = non livrée).
+- **Slug** : celui donné, en kebab-case ; sinon `audit-complet` pour le dépôt entier, `depuis-<tag>` (points remplacés par des tirets) pour un intervalle.
+
+## 2. Revue
+`release-reviewer`, au premier plan, avec ce prompt et rien d'autre :
+```
+Mode: manuel
+Note: version <version>, slug <slug>, périmètre: <dépôt entier | tag..ref>
+```
+
+## 3. Rapport à l'utilisateur (6 lignes max)
+Chemin du rapport, périmètre et version relus, verdict, nombre de constats par sévérité, constats critiques en une ligne chacun. S'il y a des constats critiques ou majeurs : `/factory:improve <propositions>`, prêtes dans la section « Propositions » du rapport.

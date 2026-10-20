@@ -25,6 +25,8 @@ Vérification : `claude plugin validate ./simple-factory`.
 2. `/factory:build` : construction autonome, livraison `v0.1.0` taguée dans `<slug-projet>/`, à la racine (slug tiré du nom du projet). **Seule exception à l'autonomie : la stack**, proposée par l'architecte et tranchée par toi. Si le produit a une interface (web, mobile, desktop, TUI, CLI), le designer UX/UI la conçoit avant le plan.
 3. `/factory:improve <proposition>` : une phrase suffit ; plusieurs se séparent par `;`. Nouvelle version taguée.
 
+4. `/factory:review [dépôt entier | <tag> | <tag>..<ref>] [slug]` : revue de projet à la demande (qualité, stabilité, sécurité), rapport par sévérité dans `project/reviews/`. Sans argument : ce qui n'est pas encore livré, ou tout le dépôt si rien n'a changé depuis le dernier tag.
+
 Une construction interrompue se reprend en relançant la même commande.
 
 ## Fonctionnement
@@ -34,7 +36,7 @@ Une construction interrompue se reprend en relançant la même commande.
 | ux-designer | opus · high | produits avec interface : parcours, vues et leurs états, système visuel, textes, accessibilité ; ajoute des AC UX testables |
 | developer | sonnet · medium | une tâche : tests d'abord, puis code (design appliqué via les tokens), jusqu'au vert |
 | reviewer | opus · medium, lecture seule | relit le diff à froid : tests réels, conformité, correction, sécurité |
-| release-reviewer | opus · high, lecture seule sur le code | avant chaque livraison : revue qualité, stabilité, sécurité du produit, rapport par sévérité avec évolutions recommandées dans `project/reviews/` |
+| release-reviewer | opus · high, lecture seule sur le code | avant chaque livraison et via `/factory:review` : revue qualité, stabilité, sécurité du produit, rapport par sévérité avec évolutions recommandées dans `project/reviews/` |
 
 Conception : architect (spec, stack) → toi (stack) → ux-designer (si interface) → architect (plan).
 
