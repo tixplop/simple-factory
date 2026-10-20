@@ -6,7 +6,7 @@ argument-hint: "<proposition> [; autre…]"
 
 # factory:improve — proposition → nouvelle version
 
-Tu orchestres en déléguant aux agents `factory:architect`, `factory:ux-designer`, `factory:developer` et `factory:reviewer`. L'humain ne tranche que la stack. Tu ne codes pas toi-même et tu ne lis pas les fichiers produits par les agents.
+Tu orchestres en déléguant aux agents `factory:architect`, `factory:ux-designer`, `factory:developer`, `factory:reviewer` et `factory:release-reviewer`. L'humain ne tranche que la stack. Tu ne codes pas toi-même et tu ne lis pas les fichiers produits par les agents.
 
 Un seul agent à la fois, jamais en arrière-plan : deux suites de tests ne doivent jamais tourner en même temps.
 
@@ -32,9 +32,9 @@ S'il s'est arrêté pour l'une ou l'autre raison : `architect`, `Mode: évolutio
 Identique à `/factory:build`, étape 4, sur les tâches `à-faire`.
 
 ## 3. Livrer
-Suite complète et lint verts : `git -C <slug-projet> tag vX.Y.Z` (dernier tag + le bump donné par l'architecte). Une régression ne se livre jamais : `git -C <slug-projet> revert` du commit fautif, tâche → `bloquée`, puis réessaie.
+Suite complète et lint verts : `release-reviewer`, `Note: version vX.Y.Z, slug <slug-évolution>` (dernier tag + le bump donné par l'architecte ; slug en kebab-case, 5 mots au plus, tiré des propositions), avant le tag pour que la revue porte sur `<dernier tag>..HEAD`. La revue ne bloque pas : `git -C <slug-projet> tag vX.Y.Z`. Une régression ne se livre jamais : `git -C <slug-projet> revert` du commit fautif, tâche → `bloquée`, puis réessaie.
 
 ## 4. Rapport à l'utilisateur
-Une ligne par proposition : livrée, bloquée (pourquoi) ou écartée (pourquoi, avec l'interprétation retenue si elle était ambiguë). Puis la version et les tests (chiffres réels).
+Une ligne par proposition : livrée, bloquée (pourquoi) ou écartée (pourquoi, avec l'interprétation retenue si elle était ambiguë). Puis la version et les tests (chiffres réels). Enfin la revue : chemin du rapport, verdict, constats critiques, et la suggestion `/factory:improve` avec ses propositions.
 
 Interdits : toucher au code avant que la spec reflète la proposition ; corriger un bug sans test qui le reproduit ; élargir le périmètre ; assouplir un test ; fixer la stack sans l'humain.
