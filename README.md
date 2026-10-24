@@ -40,9 +40,9 @@ Une construction interrompue se reprend en relançant la même commande.
 
 Conception : architect (spec, stack) → toi (stack) → ux-designer (si interface) → architect (plan).
 
-Boucle, tâche par tâche : developer → reviewer → (2 corrections au plus) → commit. Une tâche qui échoue est re-planifiée une fois, puis laissée `bloquée` ; le reste continue. Livraison : suite complète verte → revue de projet (`project/reviews/<YYYY-MM-DD>-<slug>-review.md`, non bloquante) → tag.
+Boucle, tâche par tâche : developer → reviewer → (2 corrections au plus, en reprenant les mêmes agents pour garder leur contexte) → commit. La suite complète tourne une fois par passage du developer, tracée dans `project/factory/last-test.log` avec l'empreinte du diff : le reviewer ne la relance que si le code a changé depuis. Une tâche qui échoue est re-planifiée une fois, puis laissée `bloquée` ; le reste continue. Livraison : suite complète verte → revue de projet (`project/reviews/<YYYY-MM-DD>-<slug>-review.md`, non bloquante) → tag.
 
-Mémoire (`project/factory/`) : `spec.md` (REQ et critères d'acceptation), `plan.md` (commandes et tâches), `decisions.md` (stack et décisions structurantes), `design.md` (design UX/UI, si interface). L'historique, c'est `git log` et les tags de `<slug-projet>/`.
+Mémoire (`project/factory/`) : `spec.md` (REQ et critères d'acceptation), `plan.md` (commandes et tâches), `last-test.log` (dernière suite complète, non versionné), `decisions.md` (stack et décisions structurantes), `design.md` (design UX/UI, si interface). L'historique, c'est `git log` et les tags de `<slug-projet>/`.
 
 ## Quand la complexifier
 N'ajouter un élément que sur un signe observé :

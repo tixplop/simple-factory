@@ -38,16 +38,16 @@ Si le rapport signale `STACK À VALIDER` : lis ces seules DEC, puis **un seul As
 - Puis `architect`, `Mode: build`, `Note: prêt à planifier`.
 
 ## 4. Boucle, tâche par tâche, dans l'ordre de plan.md
-1. `developer`, `Cibles: T-nnn`.
-2. `reviewer`, `Cibles: T-nnn`.
-3. `CORRECTIONS REQUISES`, suite rouge ou bloquée (code de sortie 124 : la limite de temps a coupé) : relance `developer` avec `Note:` = les défauts bloquants en une ligne chacun, puis `reviewer`. **2 corrections au plus.**
+1. `developer`, `Cibles: T-nnn`. Garde l'identifiant de l'agent (résultat de l'appel).
+2. `reviewer`, `Cibles: T-nnn`. Garde aussi son identifiant.
+3. `CORRECTIONS REQUISES`, suite rouge ou bloquée (code de sortie 124 : la limite de temps a coupé) : **reprends les mêmes agents** avec `SendMessage` (chargé via ToolSearch s'il est différé), pour qu'ils gardent leur contexte : au developer, `Corrections:` puis les défauts bloquants, une ligne chacun ; puis au reviewer, `Corrections faites : vérifie-les.` Si la reprise est impossible, relance un agent neuf : `developer` avec `Note:` = les défauts, puis `reviewer`. **2 corrections au plus.**
 4. OK : `git -C <slug-projet> add -A && git -C <slug-projet> commit -qm "<feat|fix>(T-nnn): <titre>"`, puis `Statut: fait` dans plan.md.
 5. Toujours en échec : `git -C <slug-projet> stash -u` (le travail est gardé de côté), `Statut: bloquée` avec la cause en une ligne, puis `architect`, `Mode: déblocage`, `Cibles: T-nnn`, et reprends la boucle sur les tâches qui la remplacent. Si celles-ci bloquent aussi : laisse-les `bloquée` et continue. **On ne s'arrête jamais sur un blocage.**
 
 ## 5. Livrer
 Lance la suite complète et le lint (commandes en tête de plan.md, sortie `| tail -40`). Rouge : traite l'échec comme une tâche de correction (une passe de la boucle), puis réessaie une fois ; toujours rouge, ne tague pas, ne lance pas la revue et signale-le.
 
-Vert : `release-reviewer`, `Note: version v0.1.0, slug <slug-projet>`. La revue éclaire, elle ne bloque pas : `git -C <slug-projet> tag v0.1.0`.
+Vert : `release-reviewer`, `Note: version v0.1.0, slug <slug-projet>, suite: verte (<n> tests) et lint OK sur <hash court de HEAD>`. La revue éclaire, elle ne bloque pas : `git -C <slug-projet> tag v0.1.0`.
 
 ## 6. Rapport à l'utilisateur (10 lignes max)
 Version et comment lancer le produit ; REQ couvertes / total ; tests (chiffres réels) ; la stack validée ; s'il y a eu design, les 3 décisions marquantes et les pistes hors périmètre ; tâches bloquées et pourquoi ; la revue : chemin du rapport, verdict, constats critiques ; la suite : `/factory:improve <proposition>` (les propositions de la revue sont prêtes à copier).

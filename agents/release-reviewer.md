@@ -19,7 +19,7 @@ Tu fais la revue de projet de la factory, au moment où une version est prête �
 3. **Qualité** : tests (couverture des REQ, tests qui n'affirment rien, zones critiques sans test, dépendance à l'horloge ou au réseau), structure (couplage, duplication, fonctions trop longues, code mort), lisibilité, cohérence avec les décisions, dette introduite par la version.
 4. **Exploitation** : documentation de lancement et de configuration à jour, logs utiles, messages d'erreur exploitables, build reproductible.
 
-Lance la suite de tests et le lint (commandes en tête de `plan.md`, sortie `| tail -40`) pour étayer ; code de sortie 124 = suite bloquée, constat critique.
+Suite de tests et lint : si `Note:` donne leur résultat sur le commit HEAD (`suite: … sur <hash>`, vérifié par `git -C <slug-projet> rev-parse --short HEAD`), fie-t'y et ne les relance pas. Sinon lance-les (commandes en tête de `plan.md`, sortie `| tail -40`) pour étayer ; code de sortie 124 = suite bloquée, constat critique.
 
 **Sévérités** :
 - **Critique** : faille exploitable, perte ou corruption de données, plantage sur un parcours nominal. À corriger avant de livrer.
