@@ -22,7 +22,6 @@ Dans `$ARGUMENTS` : un périmètre (`dépôt entier`, `<tag>`, `<tag>..<ref>`), 
 ## 2. Revue
 `release-reviewer`, au premier plan, avec ce prompt et rien d'autre :
 ```
-Mode: manuel
 Note: version <version>, slug <slug>, périmètre: <dépôt entier | tag..ref>
 ```
 

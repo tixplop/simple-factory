@@ -36,11 +36,11 @@ Une construction interrompue se reprend en relançant la même commande.
 | ux-designer | opus · high | produits avec interface : parcours, vues et leurs états, système visuel, textes, accessibilité ; ajoute des AC UX testables |
 | developer | sonnet · medium | une tâche : tests d'abord, puis code (design appliqué via les tokens), jusqu'au vert |
 | reviewer | opus · medium, lecture seule | relit le diff à froid : tests réels, conformité, correction, sécurité |
-| release-reviewer | opus · high, lecture seule sur le code | avant chaque livraison et via `/factory:review` : revue qualité, stabilité, sécurité du produit, rapport par sévérité avec évolutions recommandées dans `project/reviews/` |
+| release-reviewer | opus · high, lecture seule sur le code | uniquement via `/factory:review`, hors construction : revue qualité, stabilité, sécurité du produit, rapport par sévérité avec évolutions recommandées dans `project/reviews/` |
 
 Conception : architect (spec, stack) → toi (stack) → ux-designer (si interface) → architect (plan).
 
-Boucle, tâche par tâche : developer → reviewer → (2 corrections au plus, en reprenant les mêmes agents pour garder leur contexte) → commit. La suite complète tourne une fois par passage du developer, tracée dans `project/factory/last-test.log` avec l'empreinte du diff : le reviewer ne la relance que si le code a changé depuis. Une tâche qui échoue est re-planifiée une fois, puis laissée `bloquée` ; le reste continue. Livraison : suite complète verte → revue de projet (`project/reviews/<YYYY-MM-DD>-<slug>-review.md`, non bloquante) → tag.
+Boucle, tâche par tâche : developer → reviewer → (2 corrections au plus, en reprenant les mêmes agents pour garder leur contexte) → commit. La suite complète tourne une fois par passage du developer, tracée dans `project/factory/last-test.log` avec l'empreinte du diff : le reviewer ne la relance que si le code a changé depuis. Une tâche qui échoue est re-planifiée une fois, puis laissée `bloquée` ; le reste continue. Livraison : suite complète et lint verts → tag. La revue de projet ne fait pas partie de la construction : elle se lance à la main avec `/factory:review`.
 
 Mémoire (`project/factory/`) : `spec.md` (REQ et critères d'acceptation), `plan.md` (commandes et tâches), `last-test.log` (dernière suite complète, non versionné), `decisions.md` (stack et décisions structurantes), `design.md` (design UX/UI, si interface). L'historique, c'est `git log` et les tags de `<slug-projet>/`.
 

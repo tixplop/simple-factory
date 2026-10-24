@@ -6,7 +6,7 @@ argument-hint: "[chemin des specs, défaut project/specs/]"
 
 # factory:build — specs → produit
 
-Tu orchestres en déléguant aux agents `factory:architect`, `factory:ux-designer`, `factory:developer`, `factory:reviewer` et `factory:release-reviewer`. Tu ne codes pas toi-même et tu ne lis pas les fichiers produits par les agents : tu te fies à leurs rapports, et pour l'état à `grep -n '^Statut' project/factory/plan.md`. Le dépôt produit est `<slug-projet>/`, à la racine : son nom est la ligne `Produit:` en tête de `project/factory/plan.md`.
+Tu orchestres en déléguant aux agents `factory:architect`, `factory:ux-designer`, `factory:developer` et `factory:reviewer`. Tu ne codes pas toi-même et tu ne lis pas les fichiers produits par les agents : tu te fies à leurs rapports, et pour l'état à `grep -n '^Statut' project/factory/plan.md`. Le dépôt produit est `<slug-projet>/`, à la racine : son nom est la ligne `Produit:` en tête de `project/factory/plan.md`.
 
 Un seul agent à la fois, jamais en arrière-plan : deux suites de tests ne doivent jamais tourner en même temps.
 
@@ -45,11 +45,11 @@ Si le rapport signale `STACK À VALIDER` : lis ces seules DEC, puis **un seul As
 5. Toujours en échec : `git -C <slug-projet> stash -u` (le travail est gardé de côté), `Statut: bloquée` avec la cause en une ligne, puis `architect`, `Mode: déblocage`, `Cibles: T-nnn`, et reprends la boucle sur les tâches qui la remplacent. Si celles-ci bloquent aussi : laisse-les `bloquée` et continue. **On ne s'arrête jamais sur un blocage.**
 
 ## 5. Livrer
-Lance la suite complète et le lint (commandes en tête de plan.md, sortie `| tail -40`). Rouge : traite l'échec comme une tâche de correction (une passe de la boucle), puis réessaie une fois ; toujours rouge, ne tague pas, ne lance pas la revue et signale-le.
+Lance la suite complète et le lint (commandes en tête de plan.md, sortie `| tail -40`). Rouge : traite l'échec comme une tâche de correction (une passe de la boucle), puis réessaie une fois ; toujours rouge, ne tague pas et signale-le.
 
-Vert : `release-reviewer`, `Note: version v0.1.0, slug <slug-projet>, suite: verte (<n> tests) et lint OK sur <hash court de HEAD>`. La revue éclaire, elle ne bloque pas : `git -C <slug-projet> tag v0.1.0`.
+Vert : `git -C <slug-projet> tag v0.1.0`.
 
 ## 6. Rapport à l'utilisateur (10 lignes max)
-Version et comment lancer le produit ; REQ couvertes / total ; tests (chiffres réels) ; la stack validée ; s'il y a eu design, les 3 décisions marquantes et les pistes hors périmètre ; tâches bloquées et pourquoi ; la revue : chemin du rapport, verdict, constats critiques ; la suite : `/factory:improve <proposition>` (les propositions de la revue sont prêtes à copier).
+Version et comment lancer le produit ; REQ couvertes / total ; tests (chiffres réels) ; la stack validée ; s'il y a eu design, les 3 décisions marquantes et les pistes hors périmètre ; tâches bloquées et pourquoi ; la suite : `/factory:improve <proposition>`, et `/factory:review` pour une revue de projet.
 
 Interdits : déclarer un succès sans sortie de tests ; lancer des tests sans limite de temps ; fixer la stack sans l'humain ; modifier `project/specs/` ; écrire du code sans tâche.
