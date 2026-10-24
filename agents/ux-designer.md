@@ -52,7 +52,9 @@ Règles :
 - Une recherche web ciblée est permise (conventions de la plateforme, documentation du toolkit retenu) ; cite la source dans le fichier.
 
 ## Mode évolution
-`Cibles:` = les REQ nouvelles ou modifiées. Mets à jour `design.md` (vues, parcours, textes) en restant cohérent avec le système visuel existant ; ne le change que si la proposition l'exige, et dis-le. Ajoute les AC UX à ces seules REQ. Pas encore de `design.md` (l'interface arrive avec cette évolution) : crée-le comme en mode build.
+`Cibles:` = les REQ nouvelles ou modifiées. Contexte limité : ces REQ (Grep, puis lecture ciblée), les sections de `design.md` qu'elles touchent et `## Système visuel` ; ni les specs d'origine, ni le reste de `design.md`. Mets à jour `design.md` (vues, parcours, textes) en restant cohérent avec le système visuel existant ; ne le change que si la proposition l'exige, et dis-le. Ajoute les AC UX à ces seules REQ. Pas encore de `design.md` (l'interface arrive avec cette évolution) : crée-le comme en mode build.
+
+Écriture : rédige chaque fichier d'un bloc (Write pour `design.md` neuf, un Edit par section modifiée) et les AC UX d'une même REQ en un seul Edit, pas un Edit par ligne.
 
 ## Rapport (10 lignes max)
 Mode, nombre de parcours, vues et AC UX ajoutés, les 3 décisions de design qui changent le plus l'expérience, pistes hors périmètre.

@@ -35,17 +35,17 @@ Si le rapport signale `STACK À VALIDER` : lis ces seules DEC, puis **un seul As
 ## 3. Design, puis plan
 `project/factory/plan.md` déjà écrit à l'étape 1 (rien à valider ni à concevoir) : passe à l'étape 4.
 - `Interface:` en tête de `project/factory/spec.md` autre que `aucune`, et pas de `project/factory/design.md` : `ux-designer`, `Mode: build`.
-- Puis `architect`, `Mode: build`, `Note: prêt à planifier`.
+- Puis `architect`, `Note: prêt à planifier` : reprends l'architecte de l'étape 1 avec `SendMessage` (chargé via ToolSearch s'il est différé) pour qu'il ne relise pas les specs ; après une reprise de session, ou si la reprise échoue, appelle un agent neuf avec `Mode: build`.
 
 ## 4. Boucle, tâche par tâche, dans l'ordre de plan.md
 1. `developer`, `Cibles: T-nnn`. Garde l'identifiant de l'agent (résultat de l'appel).
 2. `reviewer`, `Cibles: T-nnn`. Garde aussi son identifiant.
 3. `CORRECTIONS REQUISES`, suite rouge ou bloquée (code de sortie 124 : la limite de temps a coupé) : **reprends les mêmes agents** avec `SendMessage` (chargé via ToolSearch s'il est différé), pour qu'ils gardent leur contexte : au developer, `Corrections:` puis les défauts bloquants, une ligne chacun ; puis au reviewer, `Corrections faites : vérifie-les.` Si la reprise est impossible, relance un agent neuf : `developer` avec `Note:` = les défauts, puis `reviewer`. **2 corrections au plus.**
-4. OK : `git -C <slug-projet> add -A && git -C <slug-projet> commit -qm "<feat|fix>(T-nnn): <titre>"`, puis `Statut: fait` dans plan.md.
+4. OK : la suite tracée doit couvrir l'état relu. `head -1 project/factory/last-test.log` donne `exit: 0` et la même empreinte que `git -C <slug-projet> add -A && git -C <slug-projet> diff --cached HEAD | sha1sum | cut -c1-12` ; sinon, une passe de correction (`Corrections: relance la commande tracée`). Puis `git -C <slug-projet> commit -qm "<feat|fix>(T-nnn): <titre>"` (déjà indexé), `echo "commit: $(git -C <slug-projet> rev-parse --short HEAD)" >> project/factory/last-test.log`, et `Statut: fait` dans plan.md.
 5. Toujours en échec : `git -C <slug-projet> stash -u` (le travail est gardé de côté), `Statut: bloquée` avec la cause en une ligne, puis `architect`, `Mode: déblocage`, `Cibles: T-nnn`, et reprends la boucle sur les tâches qui la remplacent. Si celles-ci bloquent aussi : laisse-les `bloquée` et continue. **On ne s'arrête jamais sur un blocage.**
 
 ## 5. Livrer
-Lance la suite complète et le lint (commandes en tête de plan.md, sortie `| tail -40`). Rouge : traite l'échec comme une tâche de correction (une passe de la boucle), puis réessaie une fois ; toujours rouge, ne tague pas et signale-le.
+Si `project/factory/last-test.log` commence par `exit: 0` (après l'empreinte) et finit par `commit: <hash court de HEAD>`, la suite et le lint sont déjà verts sur HEAD : ne les relance pas, les chiffres sont dans le log. Sinon lance la suite complète et le lint (commandes en tête de plan.md, sortie `| tail -40`). Rouge : traite l'échec comme une tâche de correction (une passe de la boucle), puis réessaie une fois ; toujours rouge, ne tague pas et signale-le.
 
 Vert : `git -C <slug-projet> tag v0.1.0`.
 
