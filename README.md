@@ -23,9 +23,11 @@ Vérification : `claude plugin validate ./simple-factory`.
 ## Utilisation
 1. Poser la spec : `/factory:ideate <idée en une phrase>` (atelier interactif : tu tranches chaque choix, la spec s'écrit au fil de l'eau dans `project/specs/` ; un atelier interrompu se reprend sans argument). Ou déposer directement les spécifications dans `project/specs/`.
 2. `/factory:build` : construction autonome, livraison `v0.1.0` taguée dans `<slug-projet>/`, à la racine (slug tiré du nom du projet). **Seule exception à l'autonomie : la stack**, proposée par l'architecte et tranchée par toi. Si le produit a une interface (web, mobile, desktop, TUI, CLI), le designer UX/UI la conçoit avant le plan.
-3. `/factory:improve <proposition>` : une phrase suffit ; plusieurs se séparent par `;`. Nouvelle version taguée.
+3. `/factory:improve <proposition>` : une phrase suffit ; plusieurs se séparent par `;`. Chaque tâche est commitée en local ; rien n'est tagué ni poussé.
 
 4. `/factory:review [dépôt entier | <tag> | <tag>..<ref>] [slug]` : revue de projet à la demande (qualité, stabilité, sécurité), rapport par sévérité dans `project/reviews/`. Sans argument : ce qui n'est pas encore livré, ou tout le dépôt si rien n'a changé depuis le dernier tag.
+
+5. `/factory:release [patch | minor | major | vX.Y.Z] [local]` : livraison à la demande de ce que les `improve` ont accumulé. Vérifie que tout est commité et vert, tague (dernier tag + bump consigné par `improve`, ou celui donné) et pousse la branche et le tag (`local` : sans push).
 
 Une construction interrompue se reprend en relançant la même commande.
 
@@ -40,9 +42,9 @@ Une construction interrompue se reprend en relançant la même commande.
 
 Conception : architect (spec, stack) → toi (stack) → ux-designer (si interface) → architect (plan).
 
-Boucle, tâche par tâche : developer → reviewer → (2 corrections au plus, en reprenant les mêmes agents pour garder leur contexte) → commit. La suite complète tourne une fois par passage du developer, tracée dans `project/factory/last-test.log` avec l'empreinte du diff : le reviewer ne la relance que si le code a changé depuis. Une tâche qui échoue est re-planifiée une fois, puis laissée `bloquée` ; le reste continue. Livraison : suite complète et lint verts → tag. La revue de projet ne fait pas partie de la construction : elle se lance à la main avec `/factory:review`.
+Boucle, tâche par tâche : developer → reviewer → (2 corrections au plus, en reprenant les mêmes agents pour garder leur contexte) → commit. La suite complète tourne une fois par passage du developer, tracée dans `project/factory/last-test.log` avec l'empreinte du diff : le reviewer ne la relance que si le code a changé depuis. Une tâche qui échoue est re-planifiée une fois, puis laissée `bloquée` ; le reste continue. Livraison : suite complète et lint verts → tag `v0.1.0` à la fin du build ; ensuite, `improve` s'arrête aux commits locaux et c'est `/factory:release`, lancé à la main, qui tague et pousse. La revue de projet ne fait pas partie de la construction : elle se lance à la main avec `/factory:review`, typiquement avant un `release`.
 
-Mémoire (`project/factory/`) : `spec.md` (REQ et critères d'acceptation), `plan.md` (commandes et tâches), `last-test.log` (dernière suite complète, non versionné), `decisions.md` (stack et décisions structurantes), `design.md` (design UX/UI, si interface). L'historique, c'est `git log` et les tags de `<slug-projet>/`.
+Mémoire (`project/factory/`) : `spec.md` (REQ et critères d'acceptation), `plan.md` (commandes, tâches, `Bump à livrer:` tant qu'une évolution n'est pas livrée), `last-test.log` (dernière suite complète, non versionné), `decisions.md` (stack et décisions structurantes), `design.md` (design UX/UI, si interface). L'historique, c'est `git log` et les tags de `<slug-projet>/`.
 
 ## Quand la complexifier
 N'ajouter un élément que sur un signe observé :

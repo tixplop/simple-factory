@@ -1,10 +1,10 @@
 ---
 name: improve
-description: Fait évoluer ou corrige de façon autonome un produit déjà livré à partir de propositions en langage naturel (une phrase suffit, plusieurs séparées par « ; ») - mise à jour de la spec, tests d'abord, relecture indépendante, non-régression, nouvelle version taguée. Pour ajouter, modifier, corriger. Pas pour la première construction (→ factory:build).
+description: Fait évoluer ou corrige de façon autonome un produit déjà livré à partir de propositions en langage naturel (une phrase suffit, plusieurs séparées par « ; ») - mise à jour de la spec, tests d'abord, relecture indépendante, non-régression. Commite chaque tâche en local, sans taguer ni pousser : la livraison se fait à la demande avec factory:release. Pour ajouter, modifier, corriger. Pas pour la première construction (→ factory:build).
 argument-hint: "<proposition> [; autre…]"
 ---
 
-# factory:improve — proposition → nouvelle version
+# factory:improve — proposition → évolution validée, prête à livrer
 
 Tu orchestres en déléguant aux agents `factory:architect`, `factory:ux-designer`, `factory:developer` et `factory:reviewer`. L'humain ne tranche que la stack. Tu ne codes pas toi-même et tu ne lis pas les fichiers produits par les agents.
 
@@ -27,14 +27,15 @@ Note: <une ligne si besoin>
 S'il signale `STACK À VALIDER` : validation humaine comme dans `/factory:build` (étape 2).
 S'il signale `DESIGN REQUIS: REQ-…` : `ux-designer`, `Mode: évolution`, `Cibles:` = ces REQ.
 S'il s'est arrêté pour l'une ou l'autre raison : reprends le même architecte avec `SendMessage`, `Note: prêt à planifier` (agent neuf avec `Mode: évolution` si la reprise échoue).
+Consigne le bump qu'il donne sous la ligne `Produit:` de plan.md : `Bump à livrer: <patch|minor|major>`. Si la ligne existe déjà (évolutions non encore livrées), garde le plus fort des deux.
 
 ## 2. Boucle
 Identique à `/factory:build`, étape 4, sur les tâches `à-faire`.
 
-## 3. Livrer
-Suite complète et lint verts (même règle que `/factory:build`, étape 5 : pas de relance si le log les donne déjà verts sur HEAD) : `git -C <slug-projet> tag vX.Y.Z` (dernier tag + le bump donné par l'architecte). Une régression ne se livre jamais : `git -C <slug-projet> revert` du commit fautif, tâche → `bloquée`, puis réessaie.
+## 3. Valider
+Suite complète et lint verts (même règle que `/factory:build`, étape 5 : pas de relance si le log les donne déjà verts sur HEAD). Une régression ne reste jamais sur la branche : `git -C <slug-projet> revert` du commit fautif, tâche → `bloquée`, puis réessaie. **Ne tague pas et ne pousse pas** : c'est le rôle de `/factory:release`, lancé par l'humain.
 
 ## 4. Rapport à l'utilisateur
-Une ligne par proposition : livrée, bloquée (pourquoi) ou écartée (pourquoi, avec l'interprétation retenue si elle était ambiguë). Puis la version et les tests (chiffres réels). Enfin la suggestion `/factory:review` pour une revue de projet.
+Une ligne par proposition : faite (commitée), bloquée (pourquoi) ou écartée (pourquoi, avec l'interprétation retenue si elle était ambiguë). Puis la version qui sera livrée (dernier tag + `Bump à livrer:`) et les tests (chiffres réels). Enfin la suite : `/factory:review` pour une revue de projet, `/factory:release` pour taguer et pousser.
 
-Interdits : toucher au code avant que la spec reflète la proposition ; corriger un bug sans test qui le reproduit ; élargir le périmètre ; assouplir un test ; fixer la stack sans l'humain.
+Interdits : toucher au code avant que la spec reflète la proposition ; corriger un bug sans test qui le reproduit ; élargir le périmètre ; assouplir un test ; fixer la stack sans l'humain ; taguer ou pousser.

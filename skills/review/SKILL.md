@@ -26,4 +26,4 @@ Note: version <version>, slug <slug>, périmètre: <dépôt entier | tag..ref>
 ```
 
 ## 3. Rapport à l'utilisateur (6 lignes max)
-Chemin du rapport, périmètre et version relus, verdict, nombre de constats par sévérité, constats critiques en une ligne chacun. S'il y a des constats critiques ou majeurs : `/factory:improve <propositions>`, prêtes dans la section « Propositions » du rapport.
+Chemin du rapport, périmètre et version relus, verdict, nombre de constats par sévérité, constats critiques en une ligne chacun. S'il y a des constats critiques ou majeurs : `/factory:improve <propositions>`, prêtes dans la section « Propositions » du rapport ; sinon, si la version n'est pas livrée : `/factory:release`.

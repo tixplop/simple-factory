@@ -50,6 +50,6 @@ Si `project/factory/last-test.log` commence par `exit: 0` (après l'empreinte) e
 Vert : `git -C <slug-projet> tag v0.1.0`.
 
 ## 6. Rapport à l'utilisateur (10 lignes max)
-Version et comment lancer le produit ; REQ couvertes / total ; tests (chiffres réels) ; la stack validée ; s'il y a eu design, les 3 décisions marquantes et les pistes hors périmètre ; tâches bloquées et pourquoi ; la suite : `/factory:improve <proposition>`, et `/factory:review` pour une revue de projet.
+Version et comment lancer le produit ; REQ couvertes / total ; tests (chiffres réels) ; la stack validée ; s'il y a eu design, les 3 décisions marquantes et les pistes hors périmètre ; tâches bloquées et pourquoi ; la suite : `/factory:improve <proposition>`, `/factory:review` pour une revue de projet, `/factory:release` pour livrer (tag et push) les évolutions.
 
 Interdits : déclarer un succès sans sortie de tests ; lancer des tests sans limite de temps ; fixer la stack sans l'humain ; modifier `project/specs/` ; écrire du code sans tâche.
