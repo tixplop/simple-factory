@@ -35,7 +35,7 @@ Une construction interrompue se reprend en relançant la même commande.
 | Agent | Modèle · effort | Rôle |
 |---|---|---|
 | architect | opus · high | specs ou proposition → REQ ; propose la stack ; découpe en tâches ; re-planifie une tâche bloquée |
-| ux-designer | opus · high | produits avec interface : parcours, vues et leurs états, système visuel, textes, accessibilité ; ajoute des AC UX testables |
+| ux-designer | opus · high | produits avec interface : design system pour un nouveau produit à UI (tokens, composants, règles d'usage), parcours, vues et leurs états, textes, accessibilité ; ajoute des AC UX testables |
 | developer | sonnet · medium | une tâche : tests d'abord, puis code (design appliqué via les tokens), jusqu'au vert |
 | reviewer | opus · medium, lecture seule | relit le diff à froid : tests réels, conformité, correction, sécurité |
 | release-reviewer | opus · high, lecture seule sur le code | uniquement via `/factory:review`, hors construction : revue qualité, stabilité, sécurité du produit, rapport par sévérité avec évolutions recommandées dans `project/reviews/` |
@@ -44,7 +44,7 @@ Conception : architect (spec, stack) → toi (stack) → ux-designer (si interfa
 
 Boucle, tâche par tâche : developer → reviewer → (2 corrections au plus, en reprenant les mêmes agents pour garder leur contexte) → commit. La suite complète tourne une fois par passage du developer, tracée dans `project/factory/last-test.log` avec l'empreinte du diff : le reviewer ne la relance que si le code a changé depuis. Une tâche qui échoue est re-planifiée une fois, puis laissée `bloquée` ; le reste continue. Livraison : suite complète et lint verts → tag `v0.1.0` à la fin du build ; ensuite, `improve` s'arrête aux commits locaux et c'est `/factory:release`, lancé à la main, qui tague et pousse. La revue de projet ne fait pas partie de la construction : elle se lance à la main avec `/factory:review`, typiquement avant un `release`.
 
-Mémoire (`project/factory/`) : `spec.md` (REQ et critères d'acceptation), `plan.md` (commandes, tâches, `Bump à livrer:` tant qu'une évolution n'est pas livrée), `last-test.log` (dernière suite complète, non versionné), `decisions.md` (stack et décisions structurantes), `design.md` (design UX/UI, si interface). L'historique, c'est `git log` et les tags de `<slug-projet>/`.
+Mémoire (`project/factory/`) : `spec.md` (REQ et critères d'acceptation), `plan.md` (commandes, tâches, `Bump à livrer:` tant qu'une évolution n'est pas livrée), `last-test.log` (dernière suite complète, non versionné), `decisions.md` (stack et décisions structurantes), `design.md` (design UX/UI, si interface), `design-system.md` (tokens, composants et règles d'usage sur lesquels l'application s'appuie : nouveau produit à interface graphique ou TUI). L'historique, c'est `git log` et les tags de `<slug-projet>/`.
 
 ## Quand la complexifier
 N'ajouter un élément que sur un signe observé :

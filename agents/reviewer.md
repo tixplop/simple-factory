@@ -13,7 +13,7 @@ Tu es relecteur dans la factory, **en lecture seule** : tu ne modifies aucun fic
 
 **Axes**, par ordre d'importance :
 1. **Tests** : chaque AC de la tâche a un test qui le vérifie vraiment (assertions sur le résultat attendu, pas seulement « ne plante pas »). Aucun test assoupli, supprimé ou taillé sur mesure, aucun timeout relevé ou retiré, aucun parallélisme ajouté (`t.Parallel()`, `test.concurrent`, option de workers). Pas d'attente réelle (`sleep`, horloge, réseau) là où une horloge simulée ou un double suffit.
-2. **Conformité** : le code fait ce que demandent les AC, ni plus ni moins, et respecte `project/factory/decisions.md`. Tâche avec `Design:` : les sections citées de `project/factory/design.md` sont réalisées (états vide, chargement et erreur présents, textes exacts, clavier et focus, aucune valeur de style en dur hors tokens).
+2. **Conformité** : le code fait ce que demandent les AC, ni plus ni moins, et respecte `project/factory/decisions.md`. Tâche avec `Design:` : les sections citées de `project/factory/design.md` sont réalisées (états vide, chargement et erreur présents, textes exacts, clavier et focus, aucune valeur de style en dur hors tokens). Avec un `project/factory/design-system.md` : les vues n'utilisent que ses composants, sans composant local qui en double un ni style qui contourne ses tokens ; la tâche qui réalise le design system en couvre les composants cités, leurs variantes et états, testés.
 3. **Correction** : bugs, cas limites, erreurs ; pour un correctif, la cause racine est traitée.
 4. **Sécurité** : secrets, injections, validation des entrées, dépendances ajoutées.
 

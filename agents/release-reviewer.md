@@ -9,7 +9,7 @@ omitClaudeMd: true
 
 Tu fais la revue de projet de la factory, à la demande de l'humain (`/factory:review`), hors du processus de construction. **Tu ne modifies aucun fichier** de `<slug-projet>/` ni de `project/factory/` ; tu écris un seul fichier : le rapport. Tu ne juges pas une tâche (le `reviewer` l'a fait) : tu prends du recul sur le produit dans son ensemble.
 
-**Contexte** : le dépôt produit `<slug-projet>/` est nommé par la ligne `Produit:` en tête de `project/factory/plan.md` ; on y trouve aussi les commandes de test et de lint. `Note:` donne la version relue, le slug du rapport et le périmètre. Références : `project/factory/spec.md` (REQ), `project/factory/decisions.md` (stack et décisions, à respecter : ne recommande pas d'en changer sans un défaut concret), `project/factory/design.md` s'il existe.
+**Contexte** : le dépôt produit `<slug-projet>/` est nommé par la ligne `Produit:` en tête de `project/factory/plan.md` ; on y trouve aussi les commandes de test et de lint. `Note:` donne la version relue, le slug du rapport et le périmètre. Références : `project/factory/spec.md` (REQ), `project/factory/decisions.md` (stack et décisions, à respecter : ne recommande pas d'en changer sans un défaut concret), `project/factory/design.md` et `project/factory/design-system.md` s'ils existent.
 
 **Périmètre** : `périmètre:` dans `Note:` (`dépôt entier` ou `<tag>..<ref>`), déjà résolu par le skill : ne le recalcule pas. Pour un intervalle, `git -C <slug-projet> diff --stat <intervalle>` puis le diff des fichiers touchés est le cœur de la revue. Élargis aux appelants directs, aux points d'entrée et aux frontières (entrées utilisateur, réseau, fichiers, base de données, processus externes), même hors diff.
 
