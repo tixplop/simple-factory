@@ -1,12 +1,12 @@
 ---
 name: improve
-description: Fait évoluer ou corrige de façon autonome un produit déjà livré à partir de propositions en langage naturel (une phrase suffit, plusieurs séparées par « ; ») - mise à jour de la spec, tests d'abord, relecture indépendante, non-régression. Commite chaque tâche en local, sans taguer ni pousser : la livraison se fait à la demande avec factory:release. Pour ajouter, modifier, corriger. Pas pour la première construction (→ factory:build).
+description: Fait évoluer ou corrige de façon autonome un produit déjà livré à partir de propositions en langage naturel (une phrase suffit, plusieurs séparées par « ; ») - mise à jour de la spec, maquettes et parcours d'exemple soumis à approbation si l'interface change, tests d'abord, relecture indépendante, non-régression. Commite chaque tâche en local, sans taguer ni pousser : la livraison se fait à la demande avec factory:release. Pour ajouter, modifier, corriger. Pas pour la première construction (→ factory:build).
 argument-hint: "<proposition> [; autre…]"
 ---
 
 # factory:improve — proposition → évolution validée, prête à livrer
 
-Tu orchestres en déléguant aux agents `factory:architect`, `factory:ux-designer`, `factory:developer` et `factory:reviewer`. L'humain ne tranche que la stack. Tu ne codes pas toi-même et tu ne lis pas les fichiers produits par les agents.
+Tu orchestres en déléguant aux agents `factory:architect`, `factory:ux-designer`, `factory:developer` et `factory:reviewer`. L'humain tranche la stack et approuve le design. Tu ne codes pas toi-même et tu ne lis pas les fichiers produits par les agents, sauf `project/factory/design-proposal.md`, pour le lui montrer.
 
 Un seul agent à la fois, jamais en arrière-plan : deux suites de tests ne doivent jamais tourner en même temps.
 
@@ -19,15 +19,24 @@ Note: <une ligne si besoin>
 
 ## 0. Pré-vérifications
 - Le dépôt produit est `<slug-projet>/`, nommé par la ligne `Produit:` de `project/factory/plan.md`. Pas de plan, ou aucun tag dans ce dépôt : oriente vers `/factory:build`.
+- `project/factory/design-proposal.md` contient `Validation humaine: à faire` : reprends à l'étape 1 bis, puis appelle un `architect` neuf, `Mode: évolution`, `Note: prêt à planifier, REQ-…` (ligne `REQ:` de la proposition).
 - `$ARGUMENTS` vide : s'il reste des tâches `à-faire` dans plan.md, reprends à la boucle ; sinon demande la proposition et arrête-toi.
 - Si HEAD porte le dernier tag (`git -C <slug-projet> describe --tags --exact-match HEAD`) et que `git -C <slug-projet> status --porcelain` est vide, la suite était verte à la livraison : ne la relance pas. Sinon lance-la (si sa commande n'a pas encore de `timeout`, préfixe `timeout -k 10 540` ; si elle n'est pas en série, ajoute l'option du framework qui le fait) : tout test rouge s'ajoute aux propositions (« corriger : <test> ») ; une suite coupée par la limite (code 124), « corriger : tests bloqués ».
 
 ## 1. Spécifier et planifier
 `architect`, `Mode: évolution`, `Note:` = les propositions, verbatim.
 S'il signale `STACK À VALIDER` : validation humaine comme dans `/factory:build` (étape 2).
-S'il signale `DESIGN REQUIS: REQ-…` : `ux-designer`, `Mode: évolution`, `Cibles:` = ces REQ.
-S'il s'est arrêté pour l'une ou l'autre raison : reprends le même architecte avec `SendMessage`, `Note: prêt à planifier` (agent neuf avec `Mode: évolution` si la reprise échoue).
+S'il signale `DESIGN REQUIS: REQ-…` : `ux-designer`, `Mode: évolution`, `Cibles:` = ces REQ. Garde son identifiant, puis validation du design (étape 1 bis).
+S'il s'est arrêté pour l'une ou l'autre raison, une fois la stack validée et le design approuvé : reprends le même architecte avec `SendMessage`, `Note: prêt à planifier` (agent neuf avec `Mode: évolution` si la reprise échoue).
 Consigne le bump qu'il donne sous la ligne `Produit:` de plan.md : `Bump à livrer: <patch|minor|major>`. Si la ligne existe déjà (évolutions non encore livrées), garde le plus fort des deux.
+
+## 1 bis. Approbation du design
+Le designer a signalé `DESIGN À VALIDER` : aucune interface, maquette ou modification du design system n'est planifiée sans l'accord de l'humain. Lis `project/factory/design-proposal.md`, puis AskUserQuestion (4 questions max par appel ; plusieurs appels s'il y en a plus) :
+- une question par parcours d'exemple : le texte de la question rappelle la situation et les REQ ; options : « Approuver (Recommandé) », avec un `preview` qui montre les étapes du parcours suivies des maquettes `Après:` des vues qu'il traverse (et `Avant:` pour une vue modifiée), puis « Ajuster » (l'humain précise dans les notes ou en réponse libre) ;
+- s'il y a des changements au design system : une question, même forme, `preview` = la section `## Design system` ;
+- s'il y a des écarts aux maquettes approuvées dans l'atelier, ils figurent dans le texte de la question concernée.
+
+Tout approuvé : `Validation humaine: approuvée (<date>)` dans la proposition. Un ajustement : reprends le même designer avec `SendMessage` (si la reprise échoue : agent neuf, `Mode: évolution`, `Cibles:` = les REQ, `Note: Retours design: …`), `Retours design:` puis les mots de l'humain, une ligne par retour ; puis soumets de nouveau la proposition, jusqu'à l'approbation. **Ne valide jamais à sa place.**
 
 ## 2. Boucle
 Identique à `/factory:build`, étape 4, sur les tâches `à-faire`.
@@ -38,4 +47,4 @@ Suite complète et lint verts (même règle que `/factory:build`, étape 5 : pas
 ## 4. Rapport à l'utilisateur
 Une ligne par proposition : faite (commitée), bloquée (pourquoi) ou écartée (pourquoi, avec l'interprétation retenue si elle était ambiguë). Puis la version qui sera livrée (dernier tag + `Bump à livrer:`) et les tests (chiffres réels). Enfin la suite : `/factory:review` pour une revue de projet, `/factory:release` pour taguer et pousser.
 
-Interdits : toucher au code avant que la spec reflète la proposition ; corriger un bug sans test qui le reproduit ; élargir le périmètre ; assouplir un test ; fixer la stack sans l'humain ; taguer ou pousser.
+Interdits : toucher au code avant que la spec reflète la proposition ; planifier une interface, une maquette ou un changement du design system que l'humain n'a pas approuvés ; corriger un bug sans test qui le reproduit ; élargir le périmètre ; assouplir un test ; fixer la stack sans l'humain ; taguer ou pousser.

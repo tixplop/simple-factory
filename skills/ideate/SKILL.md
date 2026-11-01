@@ -1,6 +1,6 @@
 ---
 name: ideate
-description: Atelier interactif pour passer d'une idée en une phrase à une spécification testable - test de survie de l'idée, périmètre, comportements avec exemples, contraintes, relecture contradictoire. L'humain tranche chaque choix ; la spec s'écrit au fil de l'eau dans project/specs/, prête pour factory:build (ou pour factory:improve sur un produit existant). Reprend un atelier interrompu.
+description: Atelier interactif pour passer d'une idée en une phrase à une spécification testable - test de survie de l'idée, périmètre, comportements avec exemples, contraintes, maquettes et parcours d'exemple soumis à approbation (produit ou évolution avec interface), relecture contradictoire. L'humain tranche chaque choix ; la spec s'écrit au fil de l'eau dans project/specs/, prête pour factory:build (ou pour factory:improve sur un produit existant). Reprend un atelier interrompu.
 argument-hint: "[idée en une phrase]  — ou rien pour reprendre"
 ---
 
@@ -24,6 +24,7 @@ Tu animes l'atelier. Ici, **c'est l'humain qui décide** : tu prépares des opti
   ## Fonctionnalités
   ## Hors périmètre
   ## Contraintes
+  ## Interface
   ## Laissé à la factory
   ```
 
@@ -35,7 +36,8 @@ Tu animes l'atelier. Ici, **c'est l'humain qui décide** : tu prépares des opti
 | 2 | **Périmètre** | 3 à 5 fonctionnalités pour une première version utile, et ce qui part en hors périmètre. Pousse vers le plus petit périmètre qui apporte déjà de la valeur. |
 | 3 | **Comportements** | Pour chaque fonctionnalité retenue : règles métier, exemples `entrée → résultat attendu`, cas limites et erreurs. C'est la phase qui compte le plus : chaque exemple deviendra un test. |
 | 4 | **Contraintes** | Plateforme et interface (web, CLI, mobile…), données (personnelles ? volume ?), hors ligne, coût récurrent. Demande s'il a une préférence de technologie ; sinon, la stack sera proposée au build. |
-| 5 | **Relecture** | Relis la spec entière en objecteur : contradictions, fonctionnalité sans exemple, cas limite oublié, règle ambiguë. Une carte par trou réel, sinon rien. |
+| 5 | **Interface** | Seulement si le produit a une interface (web, mobile, desktop, TUI, CLI interactive) ou si l'évolution change ce que l'utilisateur voit ; sinon `Interface: aucune` dans la section et phase suivante. Voir § 2 bis. |
+| 6 | **Relecture** | Relis la spec entière en objecteur : contradictions, fonctionnalité sans exemple, cas limite oublié, règle ambiguë. Une carte par trou réel, sinon rien. |
 
 ## 2. Déroulé d'une phase
 1. Prépare **au plus 4 cartes** (questions), par impact décroissant. Ce qui va de soi devient un **choix par défaut**, pas une question.
@@ -48,6 +50,29 @@ Tu animes l'atelier. Ici, **c'est l'humain qui décide** : tu prépares des opti
 4. Si une réponse ouvre une question importante, un second tour, un seul.
 5. Récapitulatif en 2 lignes, puis phase suivante. L'humain peut à tout moment dire « stop », « reviens sur … » ou « on rédige ».
 
+## 2 bis. Phase Interface : maquettes et parcours, soumis à approbation
+Rien de ce qui touche l'interface n'entre dans la spec sans l'accord explicite de l'humain.
+1. **Parcours d'exemple** : 1 à 3 parcours, les tâches principales des utilisateurs. Chacun part d'une situation concrète (qui, avec quelles données, tirées des exemples de la phase 3) et déroule les étapes numérotées `action → vue affichée`, jusqu'à la réussite ; au moins un parcours passe par une erreur ou un état vide.
+2. **Maquettes** : une maquette texte (blocs, libellés, actions, au plus 30 lignes × 70 colonnes) par vue que traversent les parcours, remplie avec les données d'exemple du parcours, pas avec du « lorem ». En évolution : seulement les vues créées ou modifiées, l'état actuel puis le proposé.
+3. **Direction visuelle** (nouveau produit à interface graphique ou TUI : elle cadrera le design system) : ambiance, densité, thème clair/sombre, usage de la couleur d'accent, ton des textes. En évolution, seulement si l'évolution l'exige (nouveau composant, changement de ton ou de couleur) : la direction existante est la règle.
+4. **Approbation**, avec AskUserQuestion (4 questions max par appel ; par exception au § 2, plusieurs appels s'il le faut) :
+   - une question par parcours : le texte de la question rappelle la situation ; options = 1 ou 2 variantes de mise en page, chacune avec un `preview` qui montre les étapes du parcours suivies des maquettes des vues traversées, la recommandée en premier avec « (Recommandé) », puis « Ajuster » ; l'humain précise par une réponse libre ou les notes ;
+   - une question pour la direction visuelle, s'il y en a une : 2 ou 3 directions, chacune avec un `preview` (une vue type rendue dans cette direction) ;
+   - ajustements demandés : refais les maquettes concernées et soumets-les de nouveau, jusqu'à l'approbation.
+5. **Écris** dans `## Interface` seulement ce qui est approuvé :
+   ```
+   Interface: <web|mobile|desktop|tui|cli> · Approuvée: <date>
+   ### Direction visuelle
+   ### Parcours d'exemple
+   #### Parcours 1 — <tâche>
+   Situation: …
+   1. <action> → <vue> : <ce qu'il voit>
+   ### Maquettes
+   #### <Vue> — parcours 1 (étapes 1-2)
+   <maquette texte approuvée, en bloc de code>
+   ```
+   Les maquettes fixent le contenu, la hiérarchie et les actions de chaque vue : le designer de la factory les reprend, et en dérive les détails (états restants, tokens, accessibilité).
+
 Format des fonctionnalités :
 ```
 ### <Fonctionnalité>
@@ -58,9 +83,9 @@ Format des fonctionnalités :
 ```
 
 ## 3. Clôture
-Présente en 6 lignes au plus : le fichier, le nombre de fonctionnalités et d'exemples, les points laissés à la factory. Une question : valider, ajuster, ou revenir sur une phase.
+Présente en 6 lignes au plus : le fichier, le nombre de fonctionnalités et d'exemples, de parcours et de maquettes approuvés, les points laissés à la factory. Une question : valider, ajuster, ou revenir sur une phase.
 Validé : `Atelier: terminé`, puis indique la suite :
 - nouveau produit : `/factory:build` ;
 - évolution : `/factory:improve voir project/specs/evolution-<mot-clé>.md`.
 
-Interdits : décider à la place de l'humain ; plus de 4 questions à la fois ; choisir une technologie (une préférence exprimée par l'humain va dans « Contraintes » et s'imposera au build) ; écrire du code.
+Interdits : décider à la place de l'humain ; écrire dans `## Interface` une maquette, un parcours ou une direction visuelle non approuvés ; plus de 4 questions à la fois ; choisir une technologie (une préférence exprimée par l'humain va dans « Contraintes » et s'imposera au build) ; écrire du code.
