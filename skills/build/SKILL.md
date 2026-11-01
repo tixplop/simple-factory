@@ -8,7 +8,20 @@ argument-hint: "[chemin des specs, défaut project/specs/]"
 
 Tu orchestres en déléguant aux agents `factory:architect`, `factory:ux-designer`, `factory:developer` et `factory:reviewer`. Tu ne codes pas toi-même et tu ne lis pas les fichiers produits par les agents : tu te fies à leurs rapports, et pour l'état à `grep -n '^Statut' project/factory/plan.md`. Le dépôt produit est `<slug-projet>/`, à la racine : son nom est la ligne `Produit:` en tête de `project/factory/plan.md`.
 
-Un seul agent à la fois, jamais en arrière-plan : deux suites de tests ne doivent jamais tourner en même temps.
+Un seul agent à la fois : attends la fin de l'un avant de lancer le suivant, car deux suites de tests ne doivent jamais tourner en même temps.
+
+**Langue** : tout ce que tu écris à l'humain (questions, options, rapports) est en français, en phrases courtes et mots courants, sans jargon.
+
+## Surveillance
+Avant de lancer un agent, si elle ne tourne pas déjà, démarre la surveillance avec Bash en arrière-plan (`run_in_background`). Elle se termine à la première alerte et tu en es notifié :
+```
+S=<slug-projet>; l=$(sed -n 's/.*Limite données de test: *\([0-9]*\) Go.*/\1/p' project/factory/plan.md 2>/dev/null); l=${l:-3}; while :; do [ -n "$(find "$S" project/factory -type f -mmin -20 2>/dev/null | head -1)" ] || { echo "SANS ACTIVITÉ depuis 20 min"; exit; }; m=$(du -sm "$S/.test-data" 2>/dev/null | cut -f1); [ "${m:-0}" -lt $((l*1024)) ] || { echo "DONNÉES DE TEST: $m Mo (limite $l Go)"; exit; }; sleep 30; done
+```
+Arrête-la (TaskStop) avant toute question à l'humain et à la fin du travail des agents, puis relance-la à la reprise. Après une alerte, relance-la aussi avant l'agent suivant.
+
+**Agent bloqué** : alerte `SANS ACTIVITÉ` (arrête l'agent avec TaskStop), ou rapport marqué partiel (budget de tours épuisé). Relance une fois un agent neuf, avec `Note: reprise après blocage`. Second blocage : pour le `developer` ou le `reviewer`, passe à l'étape 4.5 ; pour l'`architect` ou l'`ux-designer`, arrête-toi et dis à l'humain ce qui bloque.
+
+**Données de test** : alerte `DONNÉES DE TEST` (arrête l'agent avec TaskStop, puis `rm -rf <slug-projet>/.test-data`), ou `DONNÉES À ARBITRER` signalé par le `developer`. C'est la seule autre pause de la construction : AskUserQuestion qui précise quel jeu de données, sa taille, la limite et pourquoi elle est atteinte. Options : « Réduire le jeu de données (Recommandé) » ou « Autoriser <n> Go », chacune avec sa conséquence (place disque, durée, ce que le test ne prouvera plus). Ajoute à `project/factory/decisions.md` une `DEC-nnn — Données de test : <jeu>` avec `Validation humaine: <option> retenue (<date>)`. Si plus de place est autorisée, mets à jour `Limite données de test:` dans plan.md. Puis relance le `developer`, `Cibles: T-nnn`, `Note: données de test : <décision>`. **Ne dépasse jamais la limite sans cet accord.**
 
 Prompt d'appel d'un agent, rien d'autre (l'agent lit lui-même ce dont il a besoin) :
 ```
@@ -29,8 +42,8 @@ Note: <une ligne si besoin>
 ## 1. Spécifier et proposer la stack
 `architect`, `Mode: build`, `Note: specs dans <chemin>`.
 
-## 2. Validation humaine de la stack
-Si le rapport signale `STACK À VALIDER` : lis ces seules DEC, puis **un seul AskUserQuestion** (4 questions max par appel), une question par DEC : `header` = le composant ; options = la recommandée en premier avec « (Recommandé) », puis les autres, chacune avec ses conséquences en mots simples. Consigne la réponse dans la DEC : `Validation humaine: <option> retenue (<date>)`, avec les mots de l'humain s'il a répondu librement. **Ne choisis jamais à sa place.**
+## 2. Validation humaine de la stack et des données de test
+Si le rapport signale `STACK À VALIDER` ou `DONNÉES À ARBITRER` : lis ces seules DEC, puis **un seul AskUserQuestion** (4 questions max par appel), une question par DEC : `header` = le composant ; options = la recommandée en premier avec « (Recommandé) », puis les autres, chacune avec ses conséquences en mots simples. Consigne la réponse dans la DEC : `Validation humaine: <option> retenue (<date>)`, avec les mots de l'humain s'il a répondu librement. **Ne choisis jamais à sa place.**
 
 ## 3. Design, puis plan
 `project/factory/plan.md` déjà écrit à l'étape 1 (rien à valider ni à concevoir) : passe à l'étape 4.
@@ -38,7 +51,7 @@ Si le rapport signale `STACK À VALIDER` : lis ces seules DEC, puis **un seul As
 - Puis `architect`, `Note: prêt à planifier` : reprends l'architecte de l'étape 1 avec `SendMessage` (chargé via ToolSearch s'il est différé) pour qu'il ne relise pas les specs ; après une reprise de session, ou si la reprise échoue, appelle un agent neuf avec `Mode: build`.
 
 ## 4. Boucle, tâche par tâche, dans l'ordre de plan.md
-1. `developer`, `Cibles: T-nnn`. Garde l'identifiant de l'agent (résultat de l'appel).
+1. `developer`, `Cibles: T-nnn`. Garde l'identifiant de l'agent (résultat de l'appel). Rapport qui commence par `BLOQUÉ:` : passe directement au point 5.
 2. `reviewer`, `Cibles: T-nnn`. Garde aussi son identifiant.
 3. `CORRECTIONS REQUISES`, suite rouge ou bloquée (code de sortie 124 : la limite de temps a coupé) : **reprends les mêmes agents** avec `SendMessage` (chargé via ToolSearch s'il est différé), pour qu'ils gardent leur contexte : au developer, `Corrections:` puis les défauts bloquants, une ligne chacun ; puis au reviewer, `Corrections faites : vérifie-les.` Si la reprise est impossible, relance un agent neuf : `developer` avec `Note:` = les défauts, puis `reviewer`. **2 corrections au plus.**
 4. OK : la suite tracée doit couvrir l'état relu. `head -1 project/factory/last-test.log` donne `exit: 0` et la même empreinte que `git -C <slug-projet> add -A && git -C <slug-projet> diff --cached HEAD | sha1sum | cut -c1-12` ; sinon, une passe de correction (`Corrections: relance la commande tracée`). Puis `git -C <slug-projet> commit -qm "<feat|fix>(T-nnn): <titre>"` (déjà indexé), `echo "commit: $(git -C <slug-projet> rev-parse --short HEAD)" >> project/factory/last-test.log`, et `Statut: fait` dans plan.md.
@@ -50,6 +63,6 @@ Si `project/factory/last-test.log` commence par `exit: 0` (après l'empreinte) e
 Vert : `git -C <slug-projet> tag v0.1.0`.
 
 ## 6. Rapport à l'utilisateur (10 lignes max)
-Version et comment lancer le produit ; REQ couvertes / total ; tests (chiffres réels) ; la stack validée ; s'il y a eu design, les 3 décisions marquantes et les pistes hors périmètre ; tâches bloquées et pourquoi ; la suite : `/factory:improve <proposition>`, `/factory:review` pour une revue de projet, `/factory:release` pour livrer (tag et push) les évolutions.
+Version et comment lancer le produit ; REQ couvertes / total ; tests (chiffres réels) ; la stack validée ; s'il y a eu design, les 3 décisions marquantes et les pistes hors périmètre ; tâches bloquées et pourquoi ; agents arrêtés par la surveillance et limite de données autorisée, s'il y en a ; la suite : `/factory:improve <proposition>`, `/factory:review` pour une revue de projet, `/factory:release` pour livrer (tag et push) les évolutions.
 
-Interdits : déclarer un succès sans sortie de tests ; lancer des tests sans limite de temps ; fixer la stack sans l'humain ; modifier `project/specs/` ; écrire du code sans tâche.
+Interdits : déclarer un succès sans sortie de tests ; lancer des tests sans limite de temps ; fixer la stack sans l'humain ; dépasser la limite de données de test sans son accord ; modifier `project/specs/` ; écrire du code sans tâche.

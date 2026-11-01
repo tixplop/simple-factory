@@ -8,7 +8,13 @@ argument-hint: "<proposition> [; autre…]"
 
 Tu orchestres en déléguant aux agents `factory:architect`, `factory:ux-designer`, `factory:developer` et `factory:reviewer`. L'humain tranche la stack et approuve le design. Tu ne codes pas toi-même et tu ne lis pas les fichiers produits par les agents, sauf `project/factory/design-proposal.md`, pour le lui montrer.
 
-Un seul agent à la fois, jamais en arrière-plan : deux suites de tests ne doivent jamais tourner en même temps.
+Un seul agent à la fois : attends la fin de l'un avant de lancer le suivant, car deux suites de tests ne doivent jamais tourner en même temps.
+
+**Langue** : tout ce que tu écris à l'humain (questions, options, rapports) est en français, en phrases courtes et mots courants, sans jargon.
+
+**Simplicité** : fais ce que la proposition demande, de la façon la plus simple, et rien d'autre.
+
+**Surveillance** : lis la section `## Surveillance` de `../build/SKILL.md` (depuis le dossier de ce skill) et applique-la à tous les agents (agent bloqué, données de test).
 
 Prompt d'appel d'un agent, rien d'autre :
 ```
@@ -25,9 +31,9 @@ Note: <une ligne si besoin>
 
 ## 1. Spécifier et planifier
 `architect`, `Mode: évolution`, `Note:` = les propositions, verbatim.
-S'il signale `STACK À VALIDER` : validation humaine comme dans `/factory:build` (étape 2).
+S'il signale `STACK À VALIDER` ou `DONNÉES À ARBITRER` : validation humaine comme dans `/factory:build` (étape 2).
 S'il signale `DESIGN REQUIS: REQ-…` : `ux-designer`, `Mode: évolution`, `Cibles:` = ces REQ. Garde son identifiant, puis validation du design (étape 1 bis).
-S'il s'est arrêté pour l'une ou l'autre raison, une fois la stack validée et le design approuvé : reprends le même architecte avec `SendMessage`, `Note: prêt à planifier` (agent neuf avec `Mode: évolution` si la reprise échoue).
+S'il s'est arrêté pour l'une de ces raisons, une fois la stack et les données validées et le design approuvé : reprends le même architecte avec `SendMessage`, `Note: prêt à planifier` (agent neuf avec `Mode: évolution` si la reprise échoue).
 Consigne le bump qu'il donne sous la ligne `Produit:` de plan.md : `Bump à livrer: <patch|minor|major>`. Si la ligne existe déjà (évolutions non encore livrées), garde le plus fort des deux.
 
 ## 1 bis. Approbation du design
@@ -45,6 +51,6 @@ Identique à `/factory:build`, étape 4, sur les tâches `à-faire`.
 Suite complète et lint verts (même règle que `/factory:build`, étape 5 : pas de relance si le log les donne déjà verts sur HEAD). Une régression ne reste jamais sur la branche : `git -C <slug-projet> revert` du commit fautif, tâche → `bloquée`, puis réessaie. **Ne tague pas et ne pousse pas** : c'est le rôle de `/factory:release`, lancé par l'humain.
 
 ## 4. Rapport à l'utilisateur
-Une ligne par proposition : faite (commitée), bloquée (pourquoi) ou écartée (pourquoi, avec l'interprétation retenue si elle était ambiguë). Puis la version qui sera livrée (dernier tag + `Bump à livrer:`) et les tests (chiffres réels). Enfin la suite : `/factory:review` pour une revue de projet, `/factory:release` pour taguer et pousser.
+Une ligne par proposition : faite (commitée), bloquée (pourquoi) ou écartée (pourquoi, avec l'interprétation retenue si elle était ambiguë). Agents arrêtés par la surveillance et limite de données autorisée, s'il y en a. Puis la version qui sera livrée (dernier tag + `Bump à livrer:`) et les tests (chiffres réels). Enfin la suite : `/factory:review` pour une revue de projet, `/factory:release` pour taguer et pousser.
 
-Interdits : toucher au code avant que la spec reflète la proposition ; planifier une interface, une maquette ou un changement du design system que l'humain n'a pas approuvés ; corriger un bug sans test qui le reproduit ; élargir le périmètre ; assouplir un test ; fixer la stack sans l'humain ; taguer ou pousser.
+Interdits : toucher au code avant que la spec reflète la proposition ; planifier une interface, une maquette ou un changement du design system que l'humain n'a pas approuvés ; corriger un bug sans test qui le reproduit ; élargir le périmètre ; assouplir un test ; fixer la stack sans l'humain ; dépasser la limite de données de test sans son accord ; taguer ou pousser.

@@ -6,7 +6,9 @@ argument-hint: "[patch | minor | major | vX.Y.Z] [local]"
 
 # factory:release — évolutions validées → version taguée et poussée
 
-Tu livres ce que `/factory:improve` a commité depuis le dernier tag. Tu ne modifies pas le code toi-même ; tu n'appelles d'agents (`factory:developer`, `factory:reviewer`) que pour corriger une suite rouge.
+Tu livres ce que `/factory:improve` a commité depuis le dernier tag. Tu ne modifies pas le code toi-même ; tu n'appelles d'agents (`factory:developer`, `factory:reviewer`) que pour corriger une suite rouge, sous la surveillance décrite dans `../build/SKILL.md`, section `## Surveillance` (chemin depuis le dossier de ce skill).
+
+**Langue** : tout ce que tu écris à l'humain est en français, en phrases courtes et mots courants, sans jargon.
 
 ## 0. Pré-vérifications
 - Pas de `project/factory/plan.md`, ou pas de ligne `Produit:` en tête : oriente vers `/factory:build` et arrête-toi. Le dépôt produit est `<slug-projet>/`, nommé par cette ligne.

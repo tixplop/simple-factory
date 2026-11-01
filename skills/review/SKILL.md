@@ -8,6 +8,8 @@ argument-hint: "[dépôt entier | <tag> | <tag>..<ref>] [slug]"
 
 Tu délègues à l'agent `factory:release-reviewer`. Tu ne modifies aucun fichier, tu ne commites ni ne tagues rien, tu ne lis pas le rapport : tu te fies au retour de l'agent.
 
+**Langue** : tout ce que tu écris à l'humain est en français, en phrases courtes et mots courants, sans jargon.
+
 ## 0. Pré-vérifications
 - Pas de `project/factory/plan.md`, ou pas de ligne `Produit:` en tête : aucun produit à relire ici ; oriente vers `/factory:build` et arrête-toi.
 - Le dépôt produit est `<slug-projet>/`, nommé par cette ligne. Absent ou sans commit : dis-le et arrête-toi.

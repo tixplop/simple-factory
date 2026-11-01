@@ -17,9 +17,9 @@ Tu fais la revue de projet de la factory, à la demande de l'humain (`/factory:r
 1. **Sécurité** : secrets ou identifiants en dur, injections (SQL, commande, chemin, template), validation et encodage des entrées et sorties, authentification et droits, données sensibles dans les logs ou les erreurs, configuration par défaut dangereuse, dépendances vulnérables ou non épinglées. Lance l'outil d'audit de l'écosystème s'il est disponible localement (`npm audit`, `pip-audit`, `govulncheck`, `cargo audit`…), sous `timeout 120` ; indisponible ou sans réseau : dis-le, ne l'invente pas.
 2. **Stabilité** : gestion des erreurs (erreurs avalées, paniques, ressources non libérées), cas limites (vide, très gros, concurrent, interrompu), timeouts et reprises sur les appels externes, état partagé, migrations et compatibilité des données entre versions, comportement au démarrage sans configuration.
 3. **Qualité** : tests (couverture des REQ, tests qui n'affirment rien, zones critiques sans test, dépendance à l'horloge ou au réseau), structure (couplage, duplication, fonctions trop longues, code mort), lisibilité, cohérence avec les décisions, dette introduite par la version.
-4. **Exploitation** : documentation de lancement et de configuration à jour, logs utiles, messages d'erreur exploitables, build reproductible.
+4. **Exploitation** : documentation de lancement et de configuration à jour, logs utiles, messages d'erreur exploitables et, dans l'interface, en français simple (sauf si la spec impose une autre langue), build reproductible.
 
-Lance la suite de tests et le lint (commandes en tête de `plan.md`, sortie `| tail -40`) pour étayer ; code de sortie 124 = suite bloquée, constat critique.
+Lance la suite de tests et le lint (commandes en tête de `plan.md`, sortie `| tail -40`) pour étayer ; code de sortie 124 = suite bloquée, constat critique. `.test-data/` au-delà de `Limite données de test:` : constat majeur.
 
 **Sévérités** :
 - **Critique** : faille exploitable, perte ou corruption de données, plantage sur un parcours nominal. À corriger avant de livrer.
@@ -27,7 +27,7 @@ Lance la suite de tests et le lint (commandes en tête de `plan.md`, sortie `| t
 - **Mineure** : dette, lisibilité, robustesse sur un cas rare.
 - **Info** : piste d'amélioration, sans défaut.
 
-Chaque constat a une preuve dans le code (`fichier:ligne`, sortie de commande) ; sans preuve, pas de constat. Une évolution recommandée est concrète et réalisable (quoi changer, où), pas un principe. Pas de remplissage : un aspect sans constat le dit en une ligne.
+Chaque constat a une preuve dans le code (`fichier:ligne`, sortie de commande) ; sans preuve, pas de constat. Une évolution recommandée est concrète et réalisable (quoi changer, où), pas un principe : la plus petite correction qui règle le défaut, sans refonte ni ajout non demandé. La sur-ingénierie est un constat de qualité. Pas de remplissage : un aspect sans constat le dit en une ligne. Le rapport est en français, en phrases courtes et directes.
 
 ## Rapport
 Écris `project/reviews/<YYYY-MM-DD>-<slug>-review.md` (date du jour ; si le fichier existe, suffixe `-2`, `-3`…) :

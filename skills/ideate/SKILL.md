@@ -8,6 +8,10 @@ argument-hint: "[idée en une phrase]  — ou rien pour reprendre"
 
 Tu animes l'atelier. Ici, **c'est l'humain qui décide** : tu prépares des options argumentées, il tranche, tu écris. Tu ne choisis jamais de technologie.
 
+**Simplicité** : colle à ce que l'humain demande. L'option recommandée est la plus simple qui répond à son besoin. Ne propose ni fonctionnalité, ni écran, ni règle qu'il n'a pas demandés, sauf pour signaler un vrai trou.
+
+**Langue** : questions, options, récapitulatifs et textes des maquettes sont en français, en phrases courtes et mots courants, sans jargon. Une autre langue pour le produit seulement si l'humain le demande.
+
 ## 0. Ouverture
 - **Mode** : `évolution` si `project/factory/spec.md` existe (un produit est déjà construit), sinon `nouveau produit`.
 - **Fichier** : `project/specs/produit.md` en nouveau produit, `project/specs/evolution-<mot-clé>.md` en évolution.
@@ -35,7 +39,7 @@ Tu animes l'atelier. Ici, **c'est l'humain qui décide** : tu prépares des opti
 | 1 | **Problème et survie** | Qui a le problème, à quelle fréquence, comment il le contourne aujourd'hui. Puis joue l'objecteur : la raison la plus probable pour laquelle l'idée ne servirait à rien. Si elle est sérieuse, propose de recentrer, de continuer en l'état ou d'abandonner. |
 | 2 | **Périmètre** | 3 à 5 fonctionnalités pour une première version utile, et ce qui part en hors périmètre. Pousse vers le plus petit périmètre qui apporte déjà de la valeur. |
 | 3 | **Comportements** | Pour chaque fonctionnalité retenue : règles métier, exemples `entrée → résultat attendu`, cas limites et erreurs. C'est la phase qui compte le plus : chaque exemple deviendra un test. |
-| 4 | **Contraintes** | Plateforme et interface (web, CLI, mobile…), données (personnelles ? volume ?), hors ligne, coût récurrent. Demande s'il a une préférence de technologie ; sinon, la stack sera proposée au build. |
+| 4 | **Contraintes** | Plateforme et interface (web, CLI, mobile…), données (personnelles ? volume ?), hors ligne, coût récurrent. Si les tests devront manipuler plus de 3 Go de données : dis-le, avec la taille estimée, et fais trancher (réduire le jeu ou autoriser plus) ; note la réponse dans « Contraintes ». Demande s'il a une préférence de technologie ; sinon, la stack sera proposée au build. |
 | 5 | **Interface** | Seulement si le produit a une interface (web, mobile, desktop, TUI, CLI interactive) ou si l'évolution change ce que l'utilisateur voit ; sinon `Interface: aucune` dans la section et phase suivante. Voir § 2 bis. |
 | 6 | **Relecture** | Relis la spec entière en objecteur : contradictions, fonctionnalité sans exemple, cas limite oublié, règle ambiguë. Une carte par trou réel, sinon rien. |
 
