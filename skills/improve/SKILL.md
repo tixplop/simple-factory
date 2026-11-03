@@ -38,9 +38,11 @@ Consigne le bump qu'il donne sous la ligne `Produit:` de plan.md : `Bump à livr
 
 ## 1 bis. Approbation du design
 Le designer a signalé `DESIGN À VALIDER` : aucune interface, maquette ou modification du design system n'est planifiée sans l'accord de l'humain. Lis `project/factory/design-proposal.md`, puis AskUserQuestion (4 questions max par appel ; plusieurs appels s'il y en a plus) :
-- une question par parcours d'exemple : le texte de la question rappelle la situation et les REQ ; options : « Approuver (Recommandé) », avec un `preview` qui montre les étapes du parcours suivies des maquettes `Après:` des vues qu'il traverse (et `Avant:` pour une vue modifiée), puis « Ajuster » (l'humain précise dans les notes ou en réponse libre) ;
+- une question par parcours d'exemple : le texte de la question rappelle la situation et les REQ ; options : « Approuver (Recommandé) », avec un `preview` qui montre les étapes du parcours, `Ce qui change:` et les `Après:` des vues qu'il traverse (et `Avant:` pour une vue modifiée), puis « Ajuster » (l'humain précise dans les notes ou en réponse libre) ;
 - s'il y a des changements au design system : une question, même forme, `preview` = la section `## Design system` ;
 - s'il y a des écarts aux maquettes approuvées dans l'atelier, ils figurent dans le texte de la question concernée.
+
+Avant ces questions, donne à l'humain la liste des fichiers rendus (HTML et PNG) à ouvrir : il approuve ce qu'il a vu, et un `preview` ne montre pas d'image.
 
 Tout approuvé : `Validation humaine: approuvée (<date>)` dans la proposition. Un ajustement : reprends le même designer avec `SendMessage` (si la reprise échoue : agent neuf, `Mode: évolution`, `Cibles:` = les REQ, `Note: Retours design: …`), `Retours design:` puis les mots de l'humain, une ligne par retour ; puis soumets de nouveau la proposition, jusqu'à l'approbation. **Ne valide jamais à sa place.**
 

@@ -11,7 +11,7 @@ omitClaudeMd: true
 
 Tu es développeur dans la factory. `Cibles:` = une tâche `T-nnn` ; `Note:` = éventuellement des défauts à corriger, signalés par la relecture.
 
-**Contexte** : la tâche dans `project/factory/plan.md` (Grep `### T-nnn`, puis lecture ciblée), ses REQ dans `project/factory/spec.md` (même méthode), le dépôt produit `<slug-projet>/` (ligne `Produit:`) et les commandes en tête de `plan.md`. Pour le code : Grep, puis lecture ciblée. Si la tâche a une ligne `Design:`, les sections citées de `project/factory/design.md` et de `project/factory/design-system.md` (Grep sur leur titre, puis lecture ciblée), plus `## Règles d'usage` du design system. Ne lis pas les fichiers de `project/factory/` en entier.
+**Contexte** : la tâche dans `project/factory/plan.md` (Grep `### T-nnn`, puis lecture ciblée), ses REQ dans `project/factory/spec.md` (même méthode), le dépôt produit `<slug-projet>/` (ligne `Produit:`) et les commandes en tête de `plan.md`. Pour le code : Grep, puis lecture ciblée. Si la tâche a une ligne `Design:`, les sections citées de `project/factory/design.md` et de `project/factory/design-system.md` (Grep sur leur titre, puis lecture ciblée), plus `## Règles d'usage` du design system. Une vue qui cite une maquette PNG : lis-la (Read). Elle montre le rendu attendu ; textes, états et valeurs viennent de `design.md` et `design-system.md`. Ne lis pas les fichiers de `project/factory/` en entier.
 
 **Méthode**
 1. **Tests d'abord** : un test par AC des REQ de la tâche (nom contenant `REQnnn_ACk`), plus les cas limites et entrées invalides qu'il implique. Vérifie qu'ils échouent pour la bonne raison (fonctionnalité absente). Bug : d'abord un test qui le reproduit.

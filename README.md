@@ -20,6 +20,8 @@ claude --plugin-dir ./simple-factory
 ```
 Vérification : `claude plugin validate ./simple-factory`.
 
+Prérequis pour les interfaces web, mobile et desktop : un serveur MCP nommé `playwright`, avec son navigateur installé (`claude mcp add playwright -- npx @playwright/mcp@latest`). Sans lui, l'atelier et le designer s'arrêtent et te donnent l'erreur.
+
 ## Utilisation
 1. Poser la spec : `/factory:ideate <idée en une phrase>` (atelier interactif : tu tranches chaque choix, la spec s'écrit au fil de l'eau dans `project/specs/` ; si le produit ou l'évolution a une interface, tu approuves les maquettes, présentées sur des parcours d'exemple, et la direction visuelle ; un atelier interrompu se reprend sans argument). Ou déposer directement les spécifications dans `project/specs/`.
 2. `/factory:build` : construction autonome, livraison `v0.1.0` taguée dans `<slug-projet>/`, à la racine (slug tiré du nom du projet). **Exceptions à l'autonomie : la stack**, proposée par l'architecte et tranchée par toi, **et les données de test au-delà de 3 Go**, qui demandent ton arbitrage. Si le produit a une interface (web, mobile, desktop, TUI, CLI), le designer UX/UI la conçoit avant le plan.
@@ -35,7 +37,7 @@ Une construction interrompue se reprend en relançant la même commande.
 | Agent | Modèle · effort | Rôle |
 |---|---|---|
 | architect | opus · high | specs ou proposition → REQ ; propose la stack ; découpe en tâches ; re-planifie une tâche bloquée |
-| ux-designer | opus · high | produits avec interface : design system pour un nouveau produit à UI (tokens, composants, règles d'usage), parcours, vues et leurs états, textes, accessibilité ; ajoute des AC UX testables ; reprend les maquettes approuvées dans l'atelier, et soumet les siennes à ton approbation en évolution |
+| ux-designer | opus · high | produits avec interface : design system pour un nouveau produit à UI (tokens, composants, règles d'usage), parcours, vues et leurs états, textes, accessibilité ; ajoute des AC UX testables ; maquettes et design system rendus avec le MCP Playwright (web, mobile, desktop) ; reprend les maquettes approuvées dans l'atelier, et soumet les siennes à ton approbation en évolution |
 | developer | sonnet · medium | une tâche : tests d'abord, puis code (design appliqué via les tokens), jusqu'au vert |
 | reviewer | opus · medium, lecture seule | relit le diff à froid : tests réels, conformité, correction, sécurité |
 | release-reviewer | opus · high, lecture seule sur le code | uniquement via `/factory:review`, hors construction : revue qualité, stabilité, sécurité du produit, rapport par sévérité avec évolutions recommandées dans `project/reviews/` |
@@ -44,7 +46,7 @@ Conception : architect (spec, stack) → toi (stack) → ux-designer (si interfa
 
 Boucle, tâche par tâche : developer → reviewer → (2 corrections au plus, en reprenant les mêmes agents pour garder leur contexte) → commit. La suite complète tourne une fois par passage du developer, tracée dans `project/factory/last-test.log` avec l'empreinte du diff : le reviewer ne la relance que si le code a changé depuis. Une tâche qui échoue est re-planifiée une fois, puis laissée `bloquée` ; le reste continue. Livraison : suite complète et lint verts → tag `v0.1.0` à la fin du build ; ensuite, `improve` s'arrête aux commits locaux et c'est `/factory:release`, lancé à la main, qui tague et pousse. La revue de projet ne fait pas partie de la construction : elle se lance à la main avec `/factory:review`, typiquement avant un `release`.
 
-Mémoire (`project/factory/`) : `spec.md` (REQ et critères d'acceptation), `plan.md` (commandes, tâches, `Bump à livrer:` tant qu'une évolution n'est pas livrée), `last-test.log` (dernière suite complète, non versionné), `decisions.md` (stack et décisions structurantes), `design.md` (design UX/UI, si interface), `design-system.md` (tokens, composants et règles d'usage sur lesquels l'application s'appuie : nouveau produit à interface graphique ou TUI), `design-proposal.md` (dernière proposition de design soumise à ton approbation en évolution : parcours d'exemple, maquettes avant/après, changements du design system). L'historique, c'est `git log` et les tags de `<slug-projet>/`.
+Mémoire (`project/factory/`) : `spec.md` (REQ et critères d'acceptation), `plan.md` (commandes, tâches, `Bump à livrer:` tant qu'une évolution n'est pas livrée), `last-test.log` (dernière suite complète, non versionné), `decisions.md` (stack et décisions structurantes), `design.md` (design UX/UI, si interface), `design-system.md` (tokens, composants et règles d'usage sur lesquels l'application s'appuie : nouveau produit à interface graphique ou TUI), `maquettes/` (pages HTML et captures PNG des maquettes et du design system, avec le MCP Playwright), `design-proposal.md` (dernière proposition de design soumise à ton approbation en évolution : parcours d'exemple, maquettes avant/après, changements du design system). L'historique, c'est `git log` et les tags de `<slug-projet>/`.
 
 ## Règles communes
 - **Simplicité** : la solution la plus simple qui colle à la demande. La sur-ingénierie est un défaut relevé par le reviewer.

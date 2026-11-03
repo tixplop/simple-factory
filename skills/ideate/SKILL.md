@@ -57,11 +57,14 @@ Tu animes l'atelier. Ici, **c'est l'humain qui décide** : tu prépares des opti
 ## 2 bis. Phase Interface : maquettes et parcours, soumis à approbation
 Rien de ce qui touche l'interface n'entre dans la spec sans l'accord explicite de l'humain.
 1. **Parcours d'exemple** : 1 à 3 parcours, les tâches principales des utilisateurs. Chacun part d'une situation concrète (qui, avec quelles données, tirées des exemples de la phase 3) et déroule les étapes numérotées `action → vue affichée`, jusqu'à la réussite ; au moins un parcours passe par une erreur ou un état vide.
-2. **Maquettes** : une maquette texte (blocs, libellés, actions, au plus 30 lignes × 70 colonnes) par vue que traversent les parcours, remplie avec les données d'exemple du parcours, pas avec du « lorem ». En évolution : seulement les vues créées ou modifiées, l'état actuel puis le proposé.
-3. **Direction visuelle** (nouveau produit à interface graphique ou TUI : elle cadrera le design system) : ambiance, densité, thème clair/sombre, usage de la couleur d'accent, ton des textes. En évolution, seulement si l'évolution l'exige (nouveau composant, changement de ton ou de couleur) : la direction existante est la règle.
+2. **Maquettes** : une maquette par vue que traversent les parcours, remplie avec les données d'exemple du parcours, pas avec du « lorem ». En évolution : seulement les vues créées ou modifiées, l'état actuel puis le proposé.
+   - `web`, `mobile`, `desktop` : de vraies pages, rendues avec le MCP Playwright (outils `mcp__playwright__*`, chargés via ToolSearch), dans `project/factory/maquettes/atelier/<produit ou mot-clé>/`. Pour chaque page : Write d'un HTML autonome (CSS dans la page, sans ressource externe ni script, `lang="fr"`), puis `browser_run_code_unsafe` avec `async (page) => { await page.setViewportSize({ width: 1280, height: 800 }); await page.setContent(`…`); await page.screenshot({ path: '<chemin>.png', fullPage: true }); }` (390×844 pour `mobile` ; échappe les `` ` `` et les `${` du HTML). Lis le PNG (Read) et corrige ce qui ne va pas, puis `browser_close`. Ne navigue pas vers `file://` : le MCP le bloque, et ce blocage ne se contourne pas.
+   - Playwright indisponible (outils absents, navigateur non installé) : ne reviens pas à des maquettes texte. Donne à l'humain le message d'erreur exact et arrête-toi : l'atelier reprendra à cette phase une fois le navigateur installé.
+   - `tui`, `cli` : une maquette texte (blocs, libellés, actions, au plus 30 lignes × 70 colonnes).
+3. **Direction visuelle** (nouveau produit à interface graphique ou TUI : elle cadrera le design system) : ambiance, densité, thème clair/sombre, usage de la couleur d'accent, ton des textes ; interface graphique : chaque direction proposée est une vue type rendue de la même façon. En évolution, seulement si l'évolution l'exige (nouveau composant, changement de ton ou de couleur) : la direction existante est la règle.
 4. **Approbation**, avec AskUserQuestion (4 questions max par appel ; par exception au § 2, plusieurs appels s'il le faut) :
-   - une question par parcours : le texte de la question rappelle la situation ; options = 1 ou 2 variantes de mise en page, chacune avec un `preview` qui montre les étapes du parcours suivies des maquettes des vues traversées, la recommandée en premier avec « (Recommandé) », puis « Ajuster » ; l'humain précise par une réponse libre ou les notes ;
-   - une question pour la direction visuelle, s'il y en a une : 2 ou 3 directions, chacune avec un `preview` (une vue type rendue dans cette direction) ;
+   - une question par parcours : le texte de la question rappelle la situation ; options = 1 ou 2 variantes de mise en page, chacune avec un `preview` qui montre les étapes du parcours suivies des maquettes des vues traversées (`tui`, `cli`) ou de leurs chemins PNG et HTML, à ouvrir pour les voir (interface graphique), la recommandée en premier avec « (Recommandé) », puis « Ajuster » ; l'humain précise par une réponse libre ou les notes ;
+   - une question pour la direction visuelle, s'il y en a une : 2 ou 3 directions, chacune avec un `preview` (une vue type dans cette direction : maquette texte, ou chemins PNG et HTML de sa page rendue) ;
    - ajustements demandés : refais les maquettes concernées et soumets-les de nouveau, jusqu'à l'approbation.
 5. **Écris** dans `## Interface` seulement ce qui est approuvé :
    ```
@@ -73,7 +76,7 @@ Rien de ce qui touche l'interface n'entre dans la spec sans l'accord explicite d
    1. <action> → <vue> : <ce qu'il voit>
    ### Maquettes
    #### <Vue> — parcours 1 (étapes 1-2)
-   <maquette texte approuvée, en bloc de code>
+   <chemins du PNG et du HTML approuvés ; `tui`, `cli` : maquette texte approuvée, en bloc de code>
    ```
    Les maquettes fixent le contenu, la hiérarchie et les actions de chaque vue : le designer de la factory les reprend, et en dérive les détails (états restants, tokens, accessibilité).
 
@@ -92,4 +95,4 @@ Validé : `Atelier: terminé`, puis indique la suite :
 - nouveau produit : `/factory:build` ;
 - évolution : `/factory:improve voir project/specs/evolution-<mot-clé>.md`.
 
-Interdits : décider à la place de l'humain ; écrire dans `## Interface` une maquette, un parcours ou une direction visuelle non approuvés ; plus de 4 questions à la fois ; choisir une technologie (une préférence exprimée par l'humain va dans « Contraintes » et s'imposera au build) ; écrire du code.
+Interdits : décider à la place de l'humain ; écrire dans `## Interface` une maquette, un parcours ou une direction visuelle non approuvés ; plus de 4 questions à la fois ; choisir une technologie (une préférence exprimée par l'humain va dans « Contraintes » et s'imposera au build) ; écrire du code, hormis le HTML des maquettes.

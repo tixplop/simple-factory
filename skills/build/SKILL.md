@@ -21,6 +21,8 @@ Arrête-la (TaskStop) avant toute question à l'humain et à la fin du travail d
 
 **Agent bloqué** : alerte `SANS ACTIVITÉ` (arrête l'agent avec TaskStop), ou rapport marqué partiel (budget de tours épuisé). Relance une fois un agent neuf, avec `Note: reprise après blocage`. Second blocage : pour le `developer` ou le `reviewer`, passe à l'étape 4.5 ; pour l'`architect` ou l'`ux-designer`, arrête-toi et dis à l'humain ce qui bloque.
 
+**Playwright indisponible** : rapport de l'`ux-designer` qui commence par `BLOQUÉ: Playwright indisponible`. Ne le relance pas : arrête-toi et donne à l'humain le message d'erreur. Il installe le navigateur ou active le MCP, puis relance la commande.
+
 **Données de test** : alerte `DONNÉES DE TEST` (arrête l'agent avec TaskStop, puis `rm -rf <slug-projet>/.test-data`), ou `DONNÉES À ARBITRER` signalé par le `developer`. C'est la seule autre pause de la construction : AskUserQuestion qui précise quel jeu de données, sa taille, la limite et pourquoi elle est atteinte. Options : « Réduire le jeu de données (Recommandé) » ou « Autoriser <n> Go », chacune avec sa conséquence (place disque, durée, ce que le test ne prouvera plus). Ajoute à `project/factory/decisions.md` une `DEC-nnn — Données de test : <jeu>` avec `Validation humaine: <option> retenue (<date>)`. Si plus de place est autorisée, mets à jour `Limite données de test:` dans plan.md. Puis relance le `developer`, `Cibles: T-nnn`, `Note: données de test : <décision>`. **Ne dépasse jamais la limite sans cet accord.**
 
 Prompt d'appel d'un agent, rien d'autre (l'agent lit lui-même ce dont il a besoin) :
