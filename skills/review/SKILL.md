@@ -22,10 +22,11 @@ Dans `$ARGUMENTS` : un périmètre (`dépôt entier`, `<tag>`, `<tag>..<ref>`), 
 - **Slug** : celui donné, en kebab-case ; sinon `audit-complet` pour le dépôt entier, `depuis-<tag>` (points remplacés par des tirets) pour un intervalle.
 
 ## 2. Revue
-`release-reviewer`, au premier plan, avec ce prompt et rien d'autre :
+`release-reviewer`, avec ce prompt et rien d'autre :
 ```
 Note: version <version>, slug <slug>, périmètre: <dépôt entier | tag..ref>
 ```
+Surveille-le comme le décrit `../build/SKILL.md`, section `## Surveillance` (chemin depuis le dossier de ce skill ; le script est dans le dossier `../build/`), sauf pour les alertes : arrête l'agent (TaskStop), relance-le une fois s'il est bloqué, puis arrête-toi et dis à l'humain ce qui bloque. Sur `DONNÉES DE TEST`, ne le relance pas : `rm -rf <slug-projet>/.test-data`, et dis-le à l'humain.
 
 ## 3. Rapport à l'utilisateur (6 lignes max)
 Chemin du rapport, périmètre et version relus, verdict, nombre de constats par sévérité, constats critiques en une ligne chacun. S'il y a des constats critiques ou majeurs : `/factory:improve <propositions>`, prêtes dans la section « Propositions » du rapport ; sinon, si la version n'est pas livrée : `/factory:release`.

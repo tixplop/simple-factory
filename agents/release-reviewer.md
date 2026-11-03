@@ -4,6 +4,7 @@ description: Revue de projet à la demande (factory:review), en lecture seule su
 tools: Read, Write, Grep, Glob, Bash
 model: opus
 effort: high
+background: true
 omitClaudeMd: true
 ---
 

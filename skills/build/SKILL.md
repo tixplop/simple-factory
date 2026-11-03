@@ -13,13 +13,20 @@ Un seul agent à la fois : attends la fin de l'un avant de lancer le suivant, ca
 **Langue** : tout ce que tu écris à l'humain (questions, options, rapports) est en français, en phrases courtes et mots courants, sans jargon.
 
 ## Surveillance
-Avant de lancer un agent, si elle ne tourne pas déjà, démarre la surveillance avec Bash en arrière-plan (`run_in_background`). Elle se termine à la première alerte et tu en es notifié :
+Tu n'attends jamais un agent sans le contrôler : un agent qui tourne a toujours sa surveillance, et tu reçois son état toutes les 5 min. Juste après chaque lancement ou reprise d'un agent, arrête la surveillance précédente (TaskStop) et démarre celle-ci avec l'outil Monitor (chargé via ToolSearch s'il est différé), `timeout_ms: 1800000` :
 ```
-S=<slug-projet>; l=$(sed -n 's/.*Limite données de test: *\([0-9]*\) Go.*/\1/p' project/factory/plan.md 2>/dev/null); l=${l:-3}; while :; do [ -n "$(find "$S" project/factory -type f -mmin -20 2>/dev/null | head -1)" ] || { echo "SANS ACTIVITÉ depuis 20 min"; exit; }; m=$(du -sm "$S/.test-data" 2>/dev/null | cut -f1); [ "${m:-0}" -lt $((l*1024)) ] || { echo "DONNÉES DE TEST: $m Mo (limite $l Go)"; exit; }; sleep 30; done
+bash <dossier du skill build>/surveillance.sh <slug-projet> <output_file>
 ```
-Arrête-la (TaskStop) avant toute question à l'humain et à la fin du travail des agents, puis relance-la à la reprise. Après une alerte, relance-la aussi avant l'agent suivant.
+`<output_file>` : le chemin donné par le résultat de l'appel de l'agent (une reprise garde le même). Tant qu'il n'y a pas de plan, donc pas de slug : `project/factory` à la place de `<slug-projet>`. Ne lis jamais ce fichier toi-même : il est énorme, le script n'en sort que l'essentiel. Monitor indisponible : lance la même commande avec Bash en arrière-plan (`run_in_background`) ; tu ne recevras que les alertes.
 
-**Agent bloqué** : alerte `SANS ACTIVITÉ` (arrête l'agent avec TaskStop), ou rapport marqué partiel (budget de tours épuisé). Relance une fois un agent neuf, avec `Note: reprise après blocage`. Second blocage : pour le `developer` ou le `reviewer`, passe à l'étape 4.5 ; pour l'`architect` ou l'`ux-designer`, arrête-toi et dis à l'humain ce qui bloque.
+Chaque ligne reçue est un contrôle :
+- `ACTIF` : l'agent avance. Dis à l'humain où il en est en une ligne courte (agent, tâche, ce qui bouge), sans rien lancer d'autre. Un journal muet pendant plusieurs minutes avec une commande limitée en cours est normal : c'est une suite de tests.
+- `SANS ACTIVITÉ`, `TOURNE EN ROND` : voir « Agent bloqué ». `DONNÉES DE TEST` : voir « Données de test ». La surveillance s'est arrêtée d'elle-même.
+- Monitor expiré (30 min) et agent encore en cours : relance-la.
+
+Arrête-la (TaskStop) avant toute question à l'humain et dès que l'agent a fini, puis relance-la avec l'agent suivant. Une notification « waiting on its own background work » ne veut pas dire qu'il a fini : garde la surveillance et attends son rapport.
+
+**Agent bloqué** : alerte `SANS ACTIVITÉ` ou `TOURNE EN ROND` (arrête l'agent avec TaskStop), ou rapport marqué partiel (budget de tours épuisé). Relance une fois un agent neuf, avec `Note: reprise après blocage`. Second blocage : pour le `developer` ou le `reviewer`, passe à l'étape 4.5 ; pour l'`architect` ou l'`ux-designer`, arrête-toi et dis à l'humain ce qui bloque.
 
 **Playwright indisponible** : rapport de l'`ux-designer` qui commence par `BLOQUÉ: Playwright indisponible`. Ne le relance pas : arrête-toi et donne à l'humain le message d'erreur. Il installe le navigateur ou active le MCP, puis relance la commande.
 
