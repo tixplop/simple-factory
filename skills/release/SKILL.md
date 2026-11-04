@@ -18,7 +18,7 @@ Tu livres ce que `/factory:improve` a commité depuis le dernier tag. Tu ne modi
 - Des tâches `à-faire` dans plan.md (`grep -n '^Statut' project/factory/plan.md`) : préviens qu'elles ne seront pas livrées, et continue.
 
 ## 1. Vérifier
-Même règle que `/factory:build`, étape 5 : si `project/factory/last-test.log` commence par `exit: 0` (après l'empreinte) et finit par `commit: <hash court de HEAD>`, la suite et le lint sont déjà verts sur HEAD. Sinon lance la suite complète et le lint (commandes en tête de plan.md, sortie `| tail -40`, appel Bash avec son timeout maximal). Rouge : `developer`, `Note: corriger : <tests en échec>`, puis `reviewer` et commit comme dans la boucle de `/factory:build` (étape 4) ; toujours rouge, **ne tague pas** et signale-le.
+Même commande et même règle que `/factory:build`, étape 5 : si la première ligne de `project/factory/full-test.log` commence par `commit: <hash court de HEAD> exit: 0`, la suite et le lint sont déjà verts sur HEAD. Sinon lance la commande de cette étape, avec Bash `run_in_background: true`, et attends sa notification, sans sonder. Rouge : `developer`, `Note: corriger : <tests en échec>`, puis `reviewer` et commit comme dans la boucle de `/factory:build` (étape 4) ; toujours rouge, **ne tague pas** et signale-le.
 
 ## 2. Version
 - Dans `$ARGUMENTS` : `vX.Y.Z` explicite (doit être plus grand que le dernier tag), ou `patch` / `minor` / `major`.
