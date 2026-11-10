@@ -73,7 +73,7 @@ L=project/factory/full-test.log; d=$(date +%s); (cd <slug-projet> && set -o pipe
 ```
 Rouge : traite l'échec comme une tâche de correction (une passe de la boucle, `developer`, `Note: corriger : <tests en échec>`), puis réessaie une fois ; toujours rouge, ne tague pas et signale-le.
 
-**Budget** : vert avec `durée:` au-delà de 300 s, une fois par construction ou par évolution : `architect`, `Mode: évolution`, `Note: alléger la suite : <durée> s`, puis la boucle (étape 4) sur sa tâche, puis de nouveau la suite complète. Toujours au-delà : continue et signale-le dans le rapport.
+**Budget** : vert avec `durée:` au-delà de 330 s (budget de 300 s, plus une marge pour ne pas alléger à chaque évolution), une fois par construction ou par évolution : `architect`, `Mode: évolution`, `Note: alléger la suite : <durée> s`, puis la boucle (étape 4) sur sa tâche, puis de nouveau la suite complète. Toujours au-delà de 330 s : continue et signale-le dans le rapport.
 
 Vert : `git -C <slug-projet> tag v0.1.0`.
 
