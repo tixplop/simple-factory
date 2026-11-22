@@ -8,31 +8,19 @@ argument-hint: "[patch | minor | major | vX.Y.Z] [local]"
 
 Tu livres ce que `/factory:improve` a commité depuis le dernier tag. Tu ne modifies pas le code toi-même ; tu n'appelles d'agents (`factory:developer`, `factory:reviewer`) que pour corriger une suite rouge, sous la surveillance décrite dans `../build/SKILL.md`, section `## Surveillance` (chemin depuis le dossier de ce skill).
 
+**Scripts** : `<scripts>` est le dossier `scripts/` du plugin, deux niveaux au-dessus du dossier de ce skill (`<dossier du skill>/../../scripts`), en chemin absolu ; lance-les depuis la racine du projet avec `bash <scripts>/<script>`. `release.sh` fait tout le mécanique : pré-vérifications, version, tag, retrait de `Bump à livrer:`, push sans jamais forcer.
+
 **Langue** : tout ce que tu écris à l'humain est en français, en phrases courtes et mots courants, sans jargon.
 
-## 0. Pré-vérifications
-- Pas de `project/factory/plan.md`, ou pas de ligne `Produit:` en tête : oriente vers `/factory:build` et arrête-toi. Le dépôt produit est `<slug-projet>/`, nommé par cette ligne.
-- Aucun tag dans ce dépôt : la première version se livre avec `/factory:build` ; arrête-toi.
-- `git -C <slug-projet> status --porcelain` non vide : liste les fichiers, dis qu'une évolution semble en cours (`/factory:improve` sans argument la reprend) et arrête-toi. Ne commite rien toi-même.
-- Dernier tag (`git -C <slug-projet> describe --tags --abbrev=0`) sur HEAD : rien à livrer ; si la branche n'est pas encore sur le distant, propose seulement de la pousser (étape 3, sans nouveau tag).
-- Des tâches `à-faire` dans plan.md (`grep -n '^Statut' project/factory/plan.md`) : préviens qu'elles ne seront pas livrées, et continue.
+## 1. Livrer
+`bash <scripts>/release.sh $ARGUMENTS`, puis selon son code de sortie :
+- **0** : livré. Passe au rapport.
+- **3** : arrêt ou rien à livrer ; dis à l'humain le message tel quel, en mots simples. `BRANCHE NON POUSSÉE` : propose de la pousser ; s'il accepte, `bash <scripts>/release.sh --branche`.
+- **4** : la suite n'est pas verte sur HEAD, ou le script vient d'aligner les manifestes sur la version livrée (commit `chore(version)` : un `improve` ancien ne l'avait pas fait ; dis-le dans le rapport). `bash <scripts>/suite.sh`, avec Bash `run_in_background: true`, et attends sa notification, sans sonder. Verte : relance `release.sh` avec les mêmes arguments. Rouge : `developer`, `Note: corriger : <tests en échec>`, puis `reviewer` et `bash <scripts>/commit-tache.sh - fix "<sujet>"` comme dans la boucle de `/factory:build` (étape 4), puis de nouveau la suite ; toujours rouge, **ne tague pas** et signale-le.
+- **5** : push refusé ; le tag reste local. Montre l'erreur et dis ce qu'elle veut dire (droits, branche divergente…). Ne force jamais.
+- **2** : argument invalide (version pas plus grande que le dernier tag, tag existant) : dis-le et arrête-toi.
 
-## 1. Vérifier
-Même commande et même règle que `/factory:build`, étape 5 : si la première ligne de `project/factory/full-test.log` commence par `commit: <hash court de HEAD> exit: 0`, la suite et le lint sont déjà verts sur HEAD. Sinon lance la commande de cette étape, avec Bash `run_in_background: true`, et attends sa notification, sans sonder. Rouge : `developer`, `Note: corriger : <tests en échec>`, puis `reviewer` et commit comme dans la boucle de `/factory:build` (étape 4) ; toujours rouge, **ne tague pas** et signale-le.
+## 2. Rapport à l'utilisateur (6 lignes max)
+D'après la sortie du script : version livrée et tag précédent (`VERSION:`) ; commits livrés (`COMMITS:`, et leurs sujets s'il y en a 10 au plus) ; tests (`TESTS:`, chiffres réels) ; poussé vers `<distant>/<branche>` ou resté local, et pourquoi ; tâches non livrées (`NON LIVRÉES:`) s'il y en a.
 
-## 2. Version
-- Dans `$ARGUMENTS` : `vX.Y.Z` explicite (doit être plus grand que le dernier tag), ou `patch` / `minor` / `major`.
-- Sinon la ligne `Bump à livrer:` de plan.md. Absente : `minor` si un commit depuis le dernier tag commence par `feat`, sinon `patch` (`git -C <slug-projet> log --format=%s <dernier tag>..HEAD`).
-- Nouvelle version = dernier tag + ce bump (SemVer : major remet minor et patch à 0, minor remet patch à 0).
-
-Puis `git -C <slug-projet> tag vX.Y.Z`, et retire la ligne `Bump à livrer:` de plan.md.
-
-## 3. Pousser
-Sauf si `$ARGUMENTS` contient `local` :
-- `git -C <slug-projet> remote` vide : dis que la version reste locale, et comment ajouter un distant (`git -C <slug-projet> remote add origin <url>`).
-- Sinon, sur le distant de la branche courante (`origin` par défaut) : `git -C <slug-projet> push <distant> HEAD` puis `git -C <slug-projet> push <distant> vX.Y.Z`. Échec (droits, branche divergente…) : montre l'erreur, laisse le tag local en place, ne force jamais.
-
-## 4. Rapport à l'utilisateur (6 lignes max)
-Version livrée et tag précédent ; commits livrés (nombre, et leurs sujets s'il y en a 10 au plus) ; tests (chiffres réels) ; poussé vers `<distant>/<branche>` ou resté local (pourquoi) ; tâches non livrées s'il y en a.
-
-Interdits : taguer avec une suite rouge ; commiter du travail non relu ; `push --force` ; déplacer ou supprimer un tag existant.
+Interdits : taguer avec une suite rouge ; commiter du travail non relu ; `push --force` ; déplacer ou supprimer un tag existant ; taguer ou pousser autrement qu'avec `release.sh`.

@@ -1,0 +1,334 @@
+#!/usr/bin/env bash
+# Tests des scripts de la factory, sur un faux projet créé dans un dossier temporaire.
+# Usage : bash tests/run.sh [motif]   (motif : ne lance que les tests dont le nom le contient)
+R=$(cd "$(dirname "$0")/.." && pwd)
+X=$R/scripts
+ok=0 ko=0
+TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+
+verifier() { # description, condition (évaluée)
+  if eval "$2"; then ok=$((ok + 1)); else ko=$((ko + 1)); echo "ÉCHEC: $1"; echo "  condition : $2"; [ -n "${sortie:-}" ] && printf '%s\n' "$sortie" | sed 's/^/  | /' | head -25; fi
+}
+lancer() { sortie=$("$@" 2>&1); code=$?; }
+
+# Faux projet : produit "demo", deux zones (serveur, web), tests en shell.
+projet() {
+  P=$TMP/$1; rm -rf "$P"; mkdir -p "$P/project/factory" "$P/project/specs" "$P/demo"; cd "$P" || exit 1
+  cat >project/factory/plan.md <<'P'
+Produit: demo
+
+## Commandes
+Lancer : `set -o pipefail; <commande> 2>&1 | tail -40`
+- install: timeout -k 10 300 true
+- test: rm -rf .test-data && mkdir .test-data && TMPDIR=$PWD/.test-data timeout -k 10 60 sh t.sh tout            (toute la suite)
+- test rapide: `rm -rf .test-data && mkdir .test-data && TMPDIR=$PWD/.test-data timeout -k 10 60 sh t.sh rapide`
+- test zone serveur [srv/, commun/]: rm -rf .test-data && mkdir .test-data && timeout -k 10 60 sh t.sh serveur <fichiers>
+- test zone web web/: rm -rf .test-data && mkdir .test-data && timeout -k 10 60 sh t.sh web
+- test e2e: timeout -k 10 60 sh t.sh e2e <fichiers>
+- test ciblé: timeout -k 10 60 sh t.sh cible
+- lint: timeout -k 10 60 sh t.sh lint
+- Limite données de test: 3 Go
+
+## Tâches
+### T-001 — socle
+Statut: fait
+REQ: aucune
+
+### T-002 — ajouter la recherche
+Statut: à-faire
+REQ: REQ-001
+Tests: AC-001-1 unitaire · AC-001-2 e2e
+
+### T-003 — corriger le tri
+Statut: à-faire
+REQ: REQ-002
+P
+  cat >project/factory/spec.md <<'P'
+Interface: web
+
+### REQ-001 — recherche
+Statut: active
+- AC-001-1: trouve
+- AC-001-2 (UX): affiche
+- AC-001-3: hors tâche
+
+### REQ-002 — tri
+Statut: active
+- AC-002-1: trie
+P
+  echo "# idée" >project/specs/produit.md
+  cd demo && git init -q && git config user.email t@t && git config user.name t
+  # t.sh : échoue si le fichier ECHEC contient le nom de la commande ; écrit la commande lancée dans .trace
+  printf '%s\n' 'echo "$*" >> .trace; echo "lancé : $*"; ! grep -qx "$1" ECHEC 2>/dev/null' >t.sh
+  printf '%s\n' '# Carte du code' '- srv/ — serveur' '- t.sh — tests' '## Fonctionnalités' >CARTE.md
+  printf '%s\n' .test-data .trace ECHEC >.gitignore
+  mkdir srv web commun && echo a >srv/a.rs && echo b >web/b.ts && git add -A && git commit -qm init && git tag v0.1.0
+  cd "$P"
+}
+t() { case "$1" in *"${FILTRE:-}"*) echo "· $1"; return 0 ;; esac; return 1; }
+FILTRE=${1:-}
+
+if t commande; then projet c
+  lancer "$X/commande.sh" test
+  verifier "commentaire final retiré" '[ "$sortie" = "rm -rf .test-data && mkdir .test-data && TMPDIR=\$PWD/.test-data timeout -k 10 60 sh t.sh tout" ]'
+  lancer "$X/commande.sh" "test rapide"
+  verifier "backticks retirés" '[ "${sortie%rapide}" != "$sortie" ] && [ "${sortie#\`}" = "$sortie" ]'
+  lancer "$X/commande.sh" "test zone"
+  verifier "commande absente : code 1" '[ $code = 1 ]'
+  lancer "$X/commande.sh" --zones
+  verifier "zones : noms et chemins" 'printf "%s\n" "$sortie" | cut -f1,2 | tr "\t" "|" | paste -sd";" | grep -qx "serveur|srv/ commun/;web|web/"'
+fi
+
+if t test-tache; then projet tt
+  echo x >>demo/srv/a.rs
+  lancer "$X/test-tache.sh"
+  verifier "zone serveur seule" '[ $code = 0 ] && grep -q "zones: serveur()" project/factory/last-test.log && [ "$(cat demo/.trace)" = "serveur" ]'
+  lancer "$X/test-tache.sh"
+  verifier "diff inchangé et vert : rien relancé" '[ $code = 0 ] && echo "$sortie" | grep -q "DÉJÀ VERT" && [ "$(wc -l < demo/.trace)" = 1 ]'
+  echo serveur >demo/ECHEC; echo y >>demo/srv/a.rs
+  lancer "$X/test-tache.sh"
+  verifier "rouge tracé" '[ $code = 1 ] && grep -q " exit: 1 " project/factory/last-test.log'
+  lancer "$X/test-tache.sh"
+  verifier "relance sans modification refusée" '[ $code = 3 ] && echo "$sortie" | grep -q "RELANCE REFUSÉE"'
+  rm demo/ECHEC; echo z >>demo/web/b.ts; mkdir -p demo/srv/tests && echo t >demo/srv/tests/integ_tri.rs
+  lancer "$X/test-tache.sh" --integ srv/tests/integ_tri.rs --e2e e2e/recherche.spec.ts
+  verifier "deux zones, fichiers d'intégration, e2e" '[ $code = 0 ] && grep -q "zones: serveur(integ_tri) web e2e" project/factory/last-test.log && tail -3 demo/.trace | paste -sd"|" | grep -qx "serveur srv/tests/integ_tri.rs|web|e2e e2e/recherche.spec.ts"'
+  echo c >demo/config.cfg
+  lancer "$X/test-tache.sh"
+  verifier "fichier hors zone : test rapide" 'grep -q "zones: rapide" project/factory/last-test.log && [ "$(tail -1 demo/.trace)" = rapide ]'
+  lancer "$X/test-tache.sh" --integ autre/x.rs
+  verifier "intégration hors zone : erreur" '[ $code = 2 ]'
+fi
+
+if t verifier-tache; then projet vt
+  mkdir -p demo/srv && printf '%s\n' "fn REQ001_AC1() {}" >demo/srv/recherche.rs
+  "$X/test-tache.sh" >/dev/null
+  lancer "$X/verifier-tache.sh" T-002
+  verifier "AC-001-2 sans test, carte sans REQ-001 (srv/ couvre le fichier)" '[ $code = 1 ] && echo "$sortie" | grep -q "AC-001-2 sans test" && ! echo "$sortie" | grep -q "AC-001-3" && echo "$sortie" | grep -q "pas de ligne pour REQ-001" && ! echo "$sortie" | grep -q "recherche.rs"'
+  printf '%s\n' "fn req001_ac1_ac2() {}" >demo/srv/recherche.rs; echo "- REQ-001 recherche → srv/recherche.rs" >>demo/CARTE.md
+  lancer "$X/verifier-tache.sh" T-002
+  verifier "empreinte périmée détectée" '[ $code = 1 ] && echo "$sortie" | grep -q "ne couvre pas le diff"'
+  "$X/test-tache.sh" >/dev/null
+  lancer "$X/verifier-tache.sh" T-002
+  verifier "tout bon" '[ $code = 0 ] && echo "$sortie" | grep -q "VERDICT: OK"'
+  echo w >demo/web/nouveau.ts; echo "fn REQ002_AC1(){}" >demo/web/tri_test.ts; "$X/test-tache.sh" >/dev/null
+  lancer "$X/verifier-tache.sh" T-003
+  verifier "fichier ajouté hors carte, test ignoré, AC via spec" '[ $code = 1 ] && echo "$sortie" | grep -q "ni web/nouveau.ts" && ! echo "$sortie" | grep -q tri_test && ! echo "$sortie" | grep -q "AC-002-1"'
+fi
+
+if t commit; then projet cm
+  echo x >>demo/srv/a.rs
+  lancer "$X/commit-tache.sh" T-002
+  verifier "refus sans test tracé" '[ $code = 1 ] && echo "$sortie" | grep -q REFUSÉ'
+  "$X/test-tache.sh" >/dev/null
+  lancer "$X/commit-tache.sh" T-002
+  verifier "commit et statut" '[ $code = 0 ] && [ "$(git -C demo log -1 --format=%s)" = "feat(T-002): ajouter la recherche" ] && grep -A1 "T-002" project/factory/plan.md | grep -q "Statut: fait"'
+  echo y >>demo/srv/a.rs; "$X/test-tache.sh" >/dev/null
+  lancer "$X/commit-tache.sh" T-003
+  verifier "type fix déduit du titre" '[ "$(git -C demo log -1 --format=%s)" = "fix(T-003): corriger le tri" ]'
+fi
+
+if t bloquer; then projet bl
+  echo x >>demo/srv/a.rs; echo n >demo/srv/neuf.rs
+  lancer "$X/bloquer-tache.sh" T-002 "le parseur ne passe pas"
+  verifier "patch, arbre propre, statut, cause" '[ $code = 0 ] && [ -s project/factory/bloquees/T-002.patch ] && [ -z "$(git -C demo status --porcelain)" ] && grep -A3 "T-002" project/factory/plan.md | grep -q "Cause: le parseur" && grep -A1 "T-002" project/factory/plan.md | grep -q "Statut: bloquée" && git -C demo stash list | grep -q T-002'
+  verifier "le patch se réapplique" 'git -C demo apply --check "$P/project/factory/bloquees/T-002.patch"'
+fi
+
+if t compteur; then projet co
+  lancer "$X/compteur.sh" T-002 corrections; verifier "zéro par défaut" '[ "$sortie" = 0 ]'
+  "$X/compteur.sh" T-002 corrections +1 >/dev/null; "$X/compteur.sh" T-002 corrections +1 >/dev/null
+  lancer "$X/compteur.sh" T-002 corrections +1
+  verifier "limite dépassée à 3" '[ $code = 1 ] && grep -A2 "T-002" project/factory/plan.md | grep -q "Corrections: 3"'
+  lancer "$X/compteur.sh" allègement; verifier "allègement à faire" '[ "$sortie" = à-faire ]'
+  "$X/compteur.sh" allègement fait >/dev/null; "$X/compteur.sh" allègement fait >/dev/null
+  verifier "allègement fait, une seule ligne" '[ "$(grep -c "^Allègement de la suite" project/factory/plan.md)" = 1 ]'
+fi
+
+if t suite; then projet su
+  lancer "$X/suite.sh"
+  verifier "verte puis lint" '[ $code = 0 ] && echo "$sortie" | grep -q "SUITE: verte" && [ "$(cat demo/.trace | paste -sd" ")" = "tout lint" ]'
+  lancer "$X/suite.sh"
+  verifier "déjà verte sur HEAD" '[ $code = 0 ] && echo "$sortie" | grep -q "déjà verte" && [ "$(wc -l < demo/.trace)" = 2 ]'
+  echo tout >demo/ECHEC
+  lancer "$X/suite.sh" --forcer
+  verifier "rouge : pas de lint" '[ $code = 1 ] && echo "$sortie" | grep -q "SUITE: rouge" && [ "$(tail -1 demo/.trace)" = tout ]'
+fi
+
+if t etat; then projet et
+  lancer "$X/etat.sh"
+  verifier "phase livré, prochaine tâche" 'echo "$sortie" | grep -q "PHASE: livré" && echo "$sortie" | grep -q "PROCHAINE: T-002" && echo "$sortie" | grep -q "DERNIER TAG: v0.1.0 · sur HEAD : oui"'
+  git -C demo tag -d v0.1.0 >/dev/null
+  lancer "$X/etat.sh"; verifier "phase boucle" 'echo "$sortie" | grep -q "PHASE: boucle"'
+  rm project/factory/plan.md; printf '### DEC-001 — Stack\nValidation humaine: à faire\n' >project/factory/decisions.md
+  lancer "$X/etat.sh"; verifier "stack à valider" 'echo "$sortie" | grep -q "PHASE: stack-à-valider" && echo "$sortie" | grep -q "STACK À VALIDER: DEC-001"'
+fi
+
+if t verifier-plan; then projet vp
+  lancer "$X/verifier-plan.sh"
+  verifier "défauts attendus du faux plan" '[ $code = 1 ] && echo "$sortie" | grep -q "test e2e : n.écrit pas dans .test-data" && echo "$sortie" | grep -q "T-003 : ligne Tests: absente" && echo "$sortie" | grep -q "AC-001-3 : aucune ligne Tests:" && ! echo "$sortie" | grep -q "DÉFAUT: test rapide"'
+  sed -i 's/^- test e2e: timeout/- test e2e: TMPDIR=.test-data timeout/; s/^- test ciblé: timeout/- test ciblé: TMPDIR=.test-data timeout/; s/^Tests: AC-001-1 unitaire · AC-001-2 e2e/Tests: AC-001-1 unitaire · AC-001-2 e2e · AC-001-3 unitaire/' project/factory/plan.md
+  printf 'Tests: AC-002-1 unitaire\n' >>project/factory/plan.md
+  lancer "$X/verifier-plan.sh"
+  verifier "plan conforme" '[ $code = 0 ]'
+  printf '\n### REQ-003 — export\nStatut: active\n- AC-004-1: mauvais numéro\n' >>project/factory/spec.md
+  lancer "$X/verifier-plan.sh"
+  verifier "REQ non couverte, AC mal numéroté" '[ $code = 1 ] && echo "$sortie" | grep -q "REQ-003 active mais couverte par aucune" && echo "$sortie" | grep -q "AC-004-1 sous REQ-003"'
+fi
+
+if t archiver; then projet ar
+  "$X/compteur.sh" allègement fait >/dev/null
+  lancer "$X/archiver-plan.sh"
+  verifier "T-001 archivée, à-faire gardées" '[ $code = 0 ] && echo "$sortie" | grep -q "ARCHIVÉES: 1" && ! grep -q "T-001" project/factory/plan.md && grep -q "### T-002" project/factory/plan.md && grep -q "### T-001 — socle" project/factory/plan-archive.md && ! grep -q "^Allègement" project/factory/plan.md && grep -q "^- lint:" project/factory/plan.md'
+  lancer "$X/numeros.sh" REQ-001
+  verifier "numéros suivants, archive comprise" 'echo "$sortie" | grep -q "TÂCHE: T-004" && echo "$sortie" | grep -q "REQ: REQ-003" && echo "$sortie" | grep -q "REQ-001: prochain AC AC-001-4"'
+  printf '### REQ-001 — remplacé\n- AC-001-7: ancien\n' >project/factory/spec-archive.md
+  lancer "$X/numeros.sh" REQ-001
+  verifier "AC archivé jamais réutilisé" 'echo "$sortie" | grep -q "AC-001-8"'
+  lancer "$X/archiver-plan.sh"
+  verifier "rien à archiver une seconde fois" 'echo "$sortie" | grep -q "ARCHIVÉES: 0" && [ "$(grep -c "^## Archivé" project/factory/plan-archive.md)" = 1 ]'
+fi
+
+if t bump; then projet bu
+  "$X/bump.sh" minor >/dev/null; lancer "$X/bump.sh" patch
+  verifier "le plus fort est gardé" 'echo "$sortie" | grep -q "BUMP À LIVRER: minor" && [ "$(grep -c "^Bump à livrer" project/factory/plan.md)" = 1 ] && sed -n 2p project/factory/plan.md | grep -q "Bump à livrer: minor"'
+  "$X/bump.sh" major >/dev/null
+  verifier "major l emporte" 'grep -q "^Bump à livrer: major" project/factory/plan.md'
+fi
+
+if t release; then projet re
+  lancer "$X/release.sh"
+  verifier "rien à livrer, tag sur HEAD" '[ $code = 3 ] && echo "$sortie" | grep -q "RIEN À LIVRER"'
+  echo x >>demo/srv/a.rs; git -C demo commit -qam "feat(T-002): recherche"
+  lancer "$X/release.sh" --simuler
+  verifier "feat → minor" 'echo "$sortie" | grep -q "VERSION: v0.2.0"'
+  lancer "$X/release.sh" local
+  verifier "suite pas verte : code 4" '[ $code = 4 ]'
+  "$X/suite.sh" >/dev/null; "$X/bump.sh" major >/dev/null
+  lancer "$X/release.sh" v0.0.9
+  verifier "version plus petite refusée" '[ $code = 2 ]'
+  git init -q --bare "$TMP/distant.git"; git -C demo remote add origin "$TMP/distant.git"
+  lancer "$X/release.sh"
+  verifier "bump consigné, tag, push, bump retiré" '[ $code = 0 ] && git -C demo rev-parse -q --verify refs/tags/v1.0.0 >/dev/null && git -C "$TMP/distant.git" rev-parse -q --verify refs/tags/v1.0.0 >/dev/null && ! grep -q "^Bump à livrer" project/factory/plan.md && echo "$sortie" | grep -q "NON LIVRÉES: tâches à-faire T-002 T-003"'
+  echo y >>demo/srv/a.rs; git -C demo commit -qam "fix: tri"; "$X/suite.sh" >/dev/null
+  lancer "$X/release.sh" local
+  verifier "fix → patch, local" '[ $code = 0 ] && echo "$sortie" | grep -q "VERSION: v1.0.1" && echo "$sortie" | grep -q "RESTÉ LOCAL"'
+  git clone -q "$TMP/distant.git" "$TMP/autre" && (cd "$TMP/autre" && git -c user.email=t@t -c user.name=t commit -q --allow-empty -m autre && git push -q origin HEAD 2>/dev/null)
+  echo z >>demo/srv/a.rs; git -C demo commit -qam "fix: autre"; "$X/suite.sh" >/dev/null
+  lancer "$X/release.sh"
+  verifier "push refusé : code 5, tag local gardé, jamais forcé" '[ $code = 5 ] && echo "$sortie" | grep -q "PUSH REFUSÉ" && git -C demo rev-parse -q --verify refs/tags/v1.0.2 >/dev/null && ! git -C "$TMP/distant.git" rev-parse -q --verify refs/tags/v1.0.2 >/dev/null'
+fi
+
+if t perimetre; then projet pr
+  lancer "$X/perimetre-review.sh"
+  verifier "tag sur HEAD : dépôt entier" 'echo "$sortie" | grep -q "PÉRIMÈTRE: dépôt entier" && echo "$sortie" | grep -q "SLUG: audit-complet" && echo "$sortie" | grep -q "VERSION: v0.1.0"'
+  echo x >>demo/srv/a.rs; git -C demo commit -qam "feat: x"
+  lancer "$X/perimetre-review.sh"
+  verifier "non livré : depuis le tag" 'echo "$sortie" | grep -q "PÉRIMÈTRE: v0.1.0..HEAD" && echo "$sortie" | grep -q "SLUG: depuis-v0-1-0" && echo "$sortie" | grep -q "VERSION: v0.1.0-1-g"'
+  lancer "$X/perimetre-review.sh" dépôt entier "Sécurité Été"
+  verifier "dépôt entier et slug donné" 'echo "$sortie" | grep -q "PÉRIMÈTRE: dépôt entier" && echo "$sortie" | grep -q "SLUG: securite-ete"'
+  lancer "$X/perimetre-review.sh" v9.9.9
+  verifier "tag inconnu : arrêt et liste" '[ $code = 3 ] && echo "$sortie" | grep -q "Tags : v0.1.0"'
+fi
+
+if t premier-commit; then projet pc
+  rm -rf demo/.git && git -C demo init -q && git -C demo config user.email t@t && git -C demo config user.name t
+  printf '%s\n' "- web/ — interface" "- REQ-001 x" >>demo/CARTE.md; echo "fn REQ001_AC1(){} fn REQ001_AC2(){} fn REQ001_AC3(){}" >demo/srv/r.rs
+  lancer "$X/test-tache.sh"
+  verifier "test de tâche sans HEAD : empreinte du vrai diff" '[ $code = 0 ] && ! grep -q "empreinte: da39a3ee5e6b" project/factory/last-test.log'
+  sed -i 's/^Tests: AC-001-1 unitaire · AC-001-2 e2e/Tests: AC-001-1 unitaire/' project/factory/plan.md
+  lancer "$X/verifier-tache.sh" T-002
+  verifier "contrôles sans HEAD" '[ $code = 0 ]'
+  lancer "$X/commit-tache.sh" T-002
+  verifier "premier commit" '[ $code = 0 ] && [ "$(git -C demo rev-list --count HEAD)" = 1 ]'
+fi
+
+if t version; then projet ve
+  # Premier build : le squelette a mis 1.0.0 (défaut de l'outil) ; la première version est v0.1.0.
+  git -C demo tag -d v0.1.0 >/dev/null
+  printf '[package]\nname = "demo"\nversion = "1.0.0"\n\n[dependencies]\nserde = { version = "1.0.0" }\n' >demo/Cargo.toml
+  printf '[[package]]\nname = "serde"\nversion = "1.0.0"\n\n[[package]]\nname = "demo"\nversion = "1.0.0"\n' >demo/Cargo.lock
+  printf '{\n  "name": "web",\n  "version": "0.0.1",\n  "dependencies": { "x": "1.0.0" }\n}\n' >demo/web/package.json
+  printf '{\n  "name": "web",\n  "version": "0.0.1",\n  "lockfileVersion": 3,\n  "packages": {\n    "": {\n      "name": "web",\n      "version": "0.0.1"\n    },\n    "node_modules/x": {\n      "name": "x",\n      "version": "1.0.0"\n    }\n  }\n}\n' >demo/web/package-lock.json
+  git -C demo add -A && git -C demo commit -qm "feat(T-001): socle"
+  lancer "$X/version.sh" aligner
+  verifier "build : v0.1.0 écrit partout, verrous compris, dépendances intactes" '[ $code = 0 ] && grep -q "^version = \"0.1.0\"" demo/Cargo.toml && grep -q "serde = { version = \"1.0.0\" }" demo/Cargo.toml && [ "$(grep -c "version = \"0.1.0\"" demo/Cargo.lock)" = 1 ] && grep -A1 "name = \"serde\"" demo/Cargo.lock | grep -q 1.0.0 && [ "$(grep -c "\"version\": \"0.1.0\"" demo/web/package-lock.json)" = 2 ] && grep -q "\"version\": \"0.1.0\"" demo/web/package.json && [ "$(git -C demo log -1 --format=%s)" = "chore(version): v0.1.0" ] && [ -z "$(git -C demo status --porcelain)" ]'
+  lancer "$X/version.sh" aligner
+  verifier "déjà aligné" 'echo "$sortie" | grep -q "DÉJÀ ALIGNÉ: v0.1.0"'
+  git -C demo tag v0.1.0
+  # Évolution : le bump consigné fixe la version ; un second improve plus faible ne la change pas.
+  echo x >>demo/srv/a.rs; git -C demo commit -qam "feat(T-002): x"; "$X/bump.sh" minor >/dev/null
+  lancer "$X/version.sh" aligner
+  verifier "improve : minor → 0.2.0" 'grep -q "^version = \"0.2.0\"" demo/Cargo.toml'
+  echo y >>demo/srv/a.rs; git -C demo commit -qam "fix(T-003): y"; "$X/bump.sh" patch >/dev/null
+  lancer "$X/version.sh" aligner
+  verifier "second improve plus faible : inchangé" 'echo "$sortie" | grep -q "DÉJÀ ALIGNÉ: v0.2.0"'
+  "$X/bump.sh" major >/dev/null; "$X/version.sh" aligner >/dev/null
+  verifier "bump plus fort : réécrit" 'grep -q "^version = \"1.0.0\"" demo/Cargo.toml'
+  # Une tâche qui touche la version est refusée par le contrôle mécanique.
+  sed -i 's/^version = "1.0.0"/version = "9.9.9"/' demo/Cargo.toml; echo "- REQ-001 x" >>demo/CARTE.md; echo "fn REQ001_AC1(){} fn REQ001_AC2(){}" >demo/srv/t.rs
+  "$X/test-tache.sh" >/dev/null
+  lancer "$X/verifier-tache.sh" T-002
+  verifier "version changée par une tâche : défaut" '[ $code = 1 ] && echo "$sortie" | grep -q "Cargo.toml : la tâche change la version (1.0.0 → 9.9.9)"'
+  git -C demo checkout -q -- Cargo.toml; git -C demo add -A; git -C demo commit -qm "feat(T-002): t"
+  # Un tag hors semver ne trompe pas le calcul ; la release tague la version alignée.
+  git -C demo tag atelier-brouillon
+  "$X/version.sh" aligner >/dev/null; "$X/suite.sh" >/dev/null
+  lancer "$X/release.sh" local
+  verifier "release : v1.0.0, cohérente avec les manifestes" '[ $code = 0 ] && echo "$sortie" | grep -q "VERSION: v1.0.0 (précédente : v0.1.0" && git -C demo rev-parse -q --verify refs/tags/v1.0.0 >/dev/null'
+  # Manifeste désaligné à la release (alignement oublié) : la release l'aligne et demande la suite.
+  echo z >>demo/srv/a.rs; git -C demo commit -qam "feat: z"; "$X/suite.sh" >/dev/null
+  lancer "$X/release.sh" local
+  verifier "release : alignement puis suite à relancer" '[ $code = 4 ] && grep -q "^version = \"1.1.0\"" demo/Cargo.toml && ! git -C demo rev-parse -q --verify refs/tags/v1.1.0 >/dev/null'
+  "$X/suite.sh" >/dev/null; lancer "$X/release.sh" local
+  verifier "puis tague v1.1.0" '[ $code = 0 ] && git -C demo rev-parse -q --verify refs/tags/v1.1.0 >/dev/null'
+fi
+
+if t version-avance; then projet va
+  # Produit ancien : pubspec en 1.14.0+20 alors que les tags sont en v0.15.0. Jamais de retour en arrière.
+  printf 'name: app\nversion: 1.14.0+20\n' >demo/pubspec.yaml; git -C demo add -A; git -C demo commit -qm "feat: v"; git -C demo tag v0.15.0
+  echo x >>demo/srv/a.rs; git -C demo commit -qam "fix(T-002): x"; "$X/bump.sh" patch >/dev/null
+  lancer "$X/version.sh" aligner
+  verifier "base = manifeste au tag, build +1" 'grep -q "^version: 1.14.1+21" demo/pubspec.yaml && echo "$sortie" | grep -q "base 1.14.0"'
+  "$X/suite.sh" >/dev/null; lancer "$X/release.sh" --simuler
+  verifier "la release ne rebumpe pas une version déjà alignée" 'echo "$sortie" | grep -q "VERSION: v1.14.1" && ! echo "$sortie" | grep -q "À ALIGNER"'
+fi
+
+if t surveillance; then projet sv
+  J=$TMP/journal.jsonl
+  for i in 1 2 3 4 5 6; do echo '{"message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_'$i'","name":"Bash","input":{"command":"ls"},"caller":{"type":"direct"}}]}}'; done >"$J"
+  lancer env SURVEILLANCE_PAS=0.01 timeout 20 "$X/surveillance.sh" demo "$J"
+  verifier "tourne en rond" 'echo "$sortie" | grep -q "TOURNE EN ROND : 6 fois de suite : Bash"'
+  echo '{"message":{"role":"assistant","content":[{"type":"tool_use","id":"t","name":"Read","input":{"file_path":"x"}}]}}' >>"$J"
+  lancer env SURVEILLANCE_PAS=0.01 timeout 3 "$X/surveillance.sh" demo "$J"
+  verifier "actif, sans dépendre du champ caller" 'echo "$sortie" | head -1 | grep -q "ACTIF : +7 appels d.outils (dernier : Read)"'
+  echo '{"message":{"role":"assistant","content":[{"name":"Bash","type":"tool_use"}]}}' >"$TMP/autre.jsonl"
+  lancer env SURVEILLANCE_PAS=0.01 timeout 3 "$X/surveillance.sh" demo "$TMP/autre.jsonl"
+  verifier "format de journal inconnu signalé" 'echo "$sortie" | head -1 | grep -q "FORMAT DU JOURNAL INCONNU"'
+  (cd "$TMP" && exec timeout -k 1 30 sleep 30) & a=$!
+  sleep 0.3
+  lancer env SURVEILLANCE_PAS=0.01 SURVEILLANCE_SILENCE=0 timeout 10 "$X/surveillance.sh" demo "$TMP/absent.jsonl"
+  verifier "un timeout d'un autre dossier ne masque pas le silence" 'echo "$sortie" | grep -q "SANS ACTIVITÉ"'
+  (cd demo && exec timeout -k 1 30 sleep 30) & b=$!
+  sleep 0.3
+  lancer env SURVEILLANCE_PAS=0.01 SURVEILLANCE_SILENCE=0 timeout 3 "$X/surveillance.sh" demo "$TMP/absent.jsonl"
+  verifier "un timeout du projet compte comme commande en cours" 'echo "$sortie" | head -1 | grep -q "commande limitée en cours : oui"'
+  kill $a $b 2>/dev/null; wait 2>/dev/null
+fi
+
+if t contrastes; then
+  lancer "$X/contrastes.sh" '#000:#fff' '#777777:#ffffff:grand'
+  verifier "ratios calculés" '[ $code = 0 ] && echo "$sortie" | grep -q "21,00:1 AA ok" && echo "$sortie" | grep -q "4,48:1 AA ok (seuil 3:1)"'
+  lancer "$X/contrastes.sh" '#777777:#ffffff'
+  verifier "sous le seuil : code 1" '[ $code = 1 ] && echo "$sortie" | grep -q "SOUS LE SEUIL"'
+fi
+
+if t maquette; then
+  printf '<!doctype html><html lang="fr"><body style="margin:0"><div style="width:1500px">x</div></body></html>' >"$TMP/m.html"
+  lancer "$X/rendre-maquette.sh" "$TMP/m.html" "$TMP/m.png" 390x844
+  if [ $code = 2 ]; then echo "  (Playwright absent : rendu non testé)"
+  else verifier "rendu et débordement" '[ $code = 0 ] && [ -s "$TMP/m.png" ] && echo "$sortie" | grep -q "DÉBORDEMENT HORIZONTAL: 1110 px"'; fi
+fi
+
+echo "$ok réussis, $ko échoués"
+[ $ko = 0 ]

@@ -11,22 +11,19 @@ Tu délègues à l'agent `factory:release-reviewer`. Tu ne modifies aucun fichie
 **Langue** : tout ce que tu écris à l'humain est en français, en phrases courtes et mots courants, sans jargon.
 
 ## 0. Pré-vérifications
-- Pas de `project/factory/plan.md`, ou pas de ligne `Produit:` en tête : aucun produit à relire ici ; oriente vers `/factory:build` et arrête-toi.
-- Le dépôt produit est `<slug-projet>/`, nommé par cette ligne. Absent ou sans commit : dis-le et arrête-toi.
-- `git -C <slug-projet> status --porcelain` non vide : préviens que les modifications non commitées ne seront pas relues, et continue.
+`<scripts>` est le dossier `scripts/` du plugin, deux niveaux au-dessus du dossier de ce skill (`<dossier du skill>/../../scripts`), en chemin absolu ; lance-les depuis la racine du projet avec `bash <scripts>/<script>`.
+- Pas de `project/factory/plan.md`, ou pas de ligne `Produit:` en tête : aucun produit à relire ici ; oriente vers `/factory:build` et arrête-toi. Le dépôt produit est `<slug-projet>/`, nommé par cette ligne.
 
 ## 1. Périmètre, version, slug
-Dans `$ARGUMENTS` : un périmètre (`dépôt entier`, `<tag>`, `<tag>..<ref>`), puis un slug éventuel.
-- **Périmètre** : celui donné (`<tag>` seul vaut `<tag>..HEAD` ; vérifie que le tag ou la ref existe avec `git -C <slug-projet> rev-parse --verify`, sinon liste les tags et arrête-toi). Sinon : dernier tag (`git -C <slug-projet> describe --tags --abbrev=0`) ; s'il pointe sur HEAD ou s'il n'y en a pas, `dépôt entier` ; sinon `<dernier tag>..HEAD`.
-- **Version** : `git -C <slug-projet> describe --tags --always` (un tag exact = version livrée ; `vX.Y.Z-n-g<hash>` = non livrée).
-- **Slug** : celui donné, en kebab-case ; sinon `audit-complet` pour le dépôt entier, `depuis-<tag>` (points remplacés par des tirets) pour un intervalle.
+`bash <scripts>/perimetre-review.sh $ARGUMENTS` (`$ARGUMENTS` : un périmètre, `dépôt entier`, `<tag>` ou `<tag>..<ref>`, puis un slug éventuel). Il donne `PÉRIMÈTRE:`, `VERSION:` (un tag exact = version livrée ; `vX.Y.Z-n-g<hash>` = non livrée) et `SLUG:`. Code 3 (`ARRÊT:` : dépôt absent ou sans commit, tag ou ref inconnus, avec la liste des tags) : dis-le à l'humain et arrête-toi. `ARBRE:` : préviens que les modifications non commitées ne seront pas relues, et continue.
 
 ## 2. Revue
 `release-reviewer`, avec ce prompt et rien d'autre :
 ```
+Outils: <scripts>
 Note: version <version>, slug <slug>, périmètre: <dépôt entier | tag..ref>
 ```
-Surveille-le comme le décrit `../build/SKILL.md`, section `## Surveillance` (chemin depuis le dossier de ce skill ; le script est dans le dossier `../build/`), sauf pour les alertes : arrête l'agent (TaskStop), relance-le une fois s'il est bloqué, puis arrête-toi et dis à l'humain ce qui bloque. Sur `DONNÉES DE TEST`, ne le relance pas : `rm -rf <slug-projet>/.test-data`, et dis-le à l'humain.
+Surveille-le comme le décrit `../build/SKILL.md`, section `## Surveillance` (chemin depuis le dossier de ce skill ; le script est `<scripts>/surveillance.sh`), sauf pour les alertes : arrête l'agent (TaskStop), relance-le une fois s'il est bloqué, puis arrête-toi et dis à l'humain ce qui bloque. Sur `DONNÉES DE TEST`, ne le relance pas : `rm -rf <slug-projet>/.test-data`, et dis-le à l'humain.
 
 ## 3. Rapport à l'utilisateur (6 lignes max)
 Chemin du rapport, périmètre et version relus, verdict, nombre de constats par sévérité, constats critiques en une ligne chacun. S'il y a des constats critiques ou majeurs : `/factory:improve <propositions>`, prêtes dans la section « Propositions » du rapport ; sinon, si la version n'est pas livrée : `/factory:release`.

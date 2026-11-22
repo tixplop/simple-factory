@@ -5,25 +5,40 @@
 # Sans journal lisible, seuls les fichiers modifiés servent de signal d'activité.
 S=$1
 J=${2:-}
-SILENCE=15 # min : une commande Bash dure jusqu'à 10 min sans rien écrire au journal
-REPET=6    # appels identiques de suite : 4 au plus sur 2268 journaux de construction réels
+SILENCE=${SURVEILLANCE_SILENCE:-15} # min : une commande Bash dure jusqu'à 10 min sans rien écrire au journal
+REPET=6                             # appels identiques de suite : 4 au plus sur 2268 journaux de construction réels
+PAS=${SURVEILLANCE_PAS:-30}         # s entre deux contrôles des données ; un relevé tous les 10 pas (tests : pas plus court)
 
 l=$(sed -n 's/.*Limite données de test: *\([0-9]*\) Go.*/\1/p' project/factory/plan.md 2>/dev/null)
 l=${l:-3}
+debut=$(date +%s)
+RS=$(cd "$S" 2>/dev/null && pwd -P)
+RS=${RS:-$(pwd -P)}
 
 # Fichiers modifiés depuis $1 min, hors .git
 modifies() { find "$S" project/factory -path '*/.git' -prune -o -type f -mmin "-$1" -print 2>/dev/null; }
 
-# Appels d'outils de l'agent, un par ligne, sans leur identifiant. Lit le journal sans jamais l'afficher.
+# Appels d'outils de l'agent, un par ligne (nom, puis les 300 premiers caractères de l'entrée), sans leur
+# identifiant. Lit le journal sans jamais l'afficher. Ne dépend pas des champs qui suivent l'entrée.
 appels() {
   grep -v '^{"type":"api-request' "$J" 2>/dev/null | grep '"role":"assistant"' |
-    grep -o '"type":"tool_use","id":"[^"]*","name":.*"caller"' | sed 's/^.*"name":"\([^"]*\)","input":/\1 /; s/,"caller"$//'
+    grep -o '"type":"tool_use","id":"[^"]*","name":"[^"]*","input":.\{0,300\}' | sed 's/^.*"name":"\([^"]*\)","input":/\1 /'
+}
+
+# Une commande limitée (timeout -k) en cours dans ce projet : elle finira forcément. Les commandes
+# d'autres projets ou d'autres sessions ne comptent pas.
+en_cours() {
+  for p in $(pgrep -f '^g?timeout -k' 2>/dev/null); do
+    c=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+    case "$c/" in "$RS"/*) return 0 ;; esac
+  done
+  return 1
 }
 
 avant=0
 tours=0
 while :; do
-  sleep 30
+  sleep "$PAS"
 
   m=$(du -sm "$S/.test-data" 2>/dev/null | cut -f1)
   [ "${m:-0}" -lt $((l * 1024)) ] || { echo "DONNÉES DE TEST: $m Mo (limite $l Go)"; exit; }
@@ -31,14 +46,13 @@ while :; do
   tours=$((tours + 1))
   [ $((tours % 10)) -eq 0 ] || continue
 
-  # Une commande de plan.md porte sa limite de temps (timeout -k) : elle finira forcément.
   encours=non
-  pgrep -f '^g?timeout -k' >/dev/null 2>&1 && encours=oui
+  en_cours && encours=oui
 
   if [ -f "$J" ]; then
     muet=$((($(date +%s) - $(stat -Lc %Y "$J" 2>/dev/null || stat -Lf %m "$J")) / 60))
   else
-    muet=$SILENCE
+    muet=$((($(date +%s) - debut) / 60)) # pas encore de journal : silence compté depuis le lancement
   fi
   if [ "$muet" -ge "$SILENCE" ] && [ "$encours" = non ] && [ -z "$(modifies "$SILENCE" | head -1)" ]; then
     echo "SANS ACTIVITÉ depuis $muet min : journal muet, aucun fichier modifié, aucune commande en cours"
@@ -54,6 +68,9 @@ while :; do
 
   total=$(printf '%s\n' "$liste" | grep -c .)
   dernier=$(printf '%s\n' "$liste" | tail -1 | cut -d' ' -f1)
-  echo "ACTIF : +$((total > avant ? total - avant : 0)) appels d'outils (dernier : ${dernier:-aucun}), journal muet depuis $muet min, $(modifies 5 | wc -l | tr -d ' ') fichiers modifiés en 5 min, commande limitée en cours : $encours"
+  format=""
+  [ "$total" = 0 ] && grep -q '"type":"tool_use"' "$J" 2>/dev/null &&
+    format=" ; FORMAT DU JOURNAL INCONNU : appels illisibles, TOURNE EN ROND ne peut plus être détecté"
+  echo "ACTIF : +$((total > avant ? total - avant : 0)) appels d'outils (dernier : ${dernier:-aucun}), journal muet depuis $muet min, $(modifies 5 | wc -l | tr -d ' ') fichiers modifiés en 5 min, commande limitée en cours : $encours$format"
   avant=$total
 done

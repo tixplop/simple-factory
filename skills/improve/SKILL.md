@@ -14,27 +14,31 @@ Un seul agent à la fois : attends la fin de l'un avant de lancer le suivant, ca
 
 **Simplicité** : fais ce que la proposition demande, de la façon la plus simple, et rien d'autre.
 
+**Scripts** : `<scripts>` est le dossier `scripts/` du plugin, deux niveaux au-dessus du dossier de ce skill (`<dossier du skill>/../../scripts`), en chemin absolu ; lance-les depuis la racine du projet avec `bash <scripts>/<script>`, et fie-toi à leur sortie. `bash <scripts>/etat.sh` donne l'état (produit, tag, arbre, suite, tâches et compteurs).
+
 **Surveillance** : lis la section `## Surveillance` de `../build/SKILL.md` (depuis le dossier de ce skill) et applique-la à tous les agents (agent bloqué, données de test).
 
 Prompt d'appel d'un agent, rien d'autre :
 ```
 Mode: <évolution|déblocage, ou rien>
 Cibles: <T-nnn, ou rien>
+Outils: <scripts>
 Note: <une ligne si besoin>
 ```
 
 ## 0. Pré-vérifications
-- Le dépôt produit est `<slug-projet>/`, nommé par la ligne `Produit:` de `project/factory/plan.md`. Pas de plan, ou aucun tag dans ce dépôt : oriente vers `/factory:build`.
-- `project/factory/design-proposal.md` contient `Validation humaine: à faire` : reprends à l'étape 1 bis, puis appelle un `architect` neuf, `Mode: évolution`, `Note: prêt à planifier, REQ-…` (ligne `REQ:` de la proposition).
-- `$ARGUMENTS` vide : s'il reste des tâches `à-faire` dans plan.md, reprends à la boucle ; sinon demande la proposition et arrête-toi.
-- `git -C <slug-projet> status --porcelain` vide : ne lance aucun test, chaque commit a passé son test de tâche et la suite complète tournera à l'étape 3. Sinon lance `test rapide` (`test` s'il n'existe pas ; si la commande n'a pas de `timeout`, préfixe `timeout -k 10 540`), avec Bash `run_in_background: true`, et attends sa notification, sans sonder : tout test rouge s'ajoute aux propositions (« corriger : <test> ») ; une commande coupée par la limite (code 124), « corriger : tests bloqués ».
+`bash <scripts>/etat.sh` :
+- Le dépôt produit est `<slug-projet>/` (`PRODUIT:`). Pas de plan, ou `DERNIER TAG: aucun` : oriente vers `/factory:build`.
+- `proposition à valider : oui` : reprends à l'étape 1 bis, puis appelle un `architect` neuf, `Mode: évolution`, `Note: prêt à planifier, REQ-…` (ligne `REQ:` de la proposition).
+- `$ARGUMENTS` vide : s'il reste des tâches `à-faire` (`PROCHAINE:`), reprends à la boucle ; sinon demande la proposition et arrête-toi.
+- `arbre propre` : ne lance aucun test, chaque commit a passé son test de tâche et la suite complète tournera à l'étape 3. Sinon lance `bash <scripts>/test-tache.sh` (il choisit les tests rapides des parties touchées), avec Bash `run_in_background: true`, et attends sa notification, sans sonder : tout test rouge s'ajoute aux propositions (« corriger : <test> ») ; une commande coupée par la limite (code 124), « corriger : tests bloqués ».
 
 ## 1. Spécifier et planifier
-`architect`, `Mode: évolution`, `Note:` = les propositions, verbatim.
+Au premier appel d'une évolution (pas de reprise) : `bash <scripts>/archiver-plan.sh` (les tâches faites et bloquées partent dans `plan-archive.md`). Puis `architect`, `Mode: évolution`, `Note:` = les propositions, verbatim.
 S'il signale `STACK À VALIDER` ou `DONNÉES À ARBITRER` : validation humaine comme dans `/factory:build` (étape 2).
 S'il signale `DESIGN REQUIS: REQ-…` : `ux-designer`, `Mode: évolution`, `Cibles:` = ces REQ. Garde son identifiant, puis validation du design (étape 1 bis).
 S'il s'est arrêté pour l'une de ces raisons, une fois la stack et les données validées et le design approuvé : reprends le même architecte avec `SendMessage`, `Note: prêt à planifier` (agent neuf avec `Mode: évolution` si la reprise échoue).
-Consigne le bump qu'il donne sous la ligne `Produit:` de plan.md : `Bump à livrer: <patch|minor|major>`. Si la ligne existe déjà (évolutions non encore livrées), garde le plus fort des deux.
+Consigne le bump qu'il donne : `bash <scripts>/bump.sh <patch|minor|major>` (garde le plus fort si des évolutions ne sont pas encore livrées). Puis le contrôle du plan, comme dans `/factory:build` (étape 3) : `bash <scripts>/verifier-plan.sh`.
 
 ## 1 bis. Approbation du design
 Le designer a signalé `DESIGN À VALIDER` : aucune interface, maquette ou modification du design system n'est planifiée sans l'accord de l'humain. Lis `project/factory/design-proposal.md`, puis AskUserQuestion (4 questions max par appel ; plusieurs appels s'il y en a plus) :
@@ -50,9 +54,9 @@ Tout approuvé : `Validation humaine: approuvée (<date>)` dans la proposition. 
 Identique à `/factory:build`, étape 4, sur les tâches `à-faire`.
 
 ## 3. Valider
-Suite complète et lint verts, une seule fois pour toute l'évolution : même commande, même règle de relance et même **budget** que `/factory:build`, étape 5. Une régression ne reste jamais sur la branche. Rouge : `developer`, `Note: régression : <tests en échec> ; corrige la cause racine, ou donne le commit fautif (Commit fautif: <hash>) si tu n'y arrives pas`, puis `reviewer` et commit comme dans la boucle, et relance la suite une fois. Toujours rouge, ou rapport `BLOQUÉ:` : `git -C <slug-projet> stash -u` s'il reste du travail non commité, `git -C <slug-projet> revert` du commit fautif, sa tâche → `bloquée`, puis relance la suite une fois. Pas de commit fautif identifié, ou toujours rouge : signale-le à l'humain, sans rien annuler de plus. **Ne tague pas et ne pousse pas** : c'est le rôle de `/factory:release`, lancé par l'humain.
+D'abord la version : `bash <scripts>/version.sh aligner` écrit dans les manifestes la version qui sera livrée (dernier tag + `Bump à livrer:`, le plus fort des évolutions non livrées) et commite `chore(version)` ; une évolution suivante la réécrit si son bump est plus fort. C'est la seule écriture de la version : la release ne fera que la vérifier. Puis suite complète et lint verts, une seule fois pour toute l'évolution : `bash <scripts>/suite.sh`, même règle de relance et même **budget** que `/factory:build`, étape 5. Une régression ne reste jamais sur la branche. Rouge : `developer`, `Note: régression : <tests en échec> ; corrige la cause racine, ou donne le commit fautif (Commit fautif: <hash>) si tu n'y arrives pas`, puis `reviewer`, `Note: régression : <tests en échec>` (pas de tâche, donc pas de `verifier-tache.sh`), et `bash <scripts>/commit-tache.sh - fix "régression : <sujet>"`, puis relance la suite une fois. Toujours rouge, ou rapport `BLOQUÉ:` : `git -C <slug-projet> stash -u` s'il reste du travail non commité, `git -C <slug-projet> revert --no-edit` du commit fautif, sa tâche → `bloquée` (`bash <scripts>/bloquer-tache.sh T-nnn "régression : <tests>"`, arbre déjà propre), puis relance la suite une fois. Pas de commit fautif identifié, ou toujours rouge : signale-le à l'humain, sans rien annuler de plus. **Ne tague pas et ne pousse pas** : c'est le rôle de `/factory:release`, lancé par l'humain.
 
 ## 4. Rapport à l'utilisateur
-Une ligne par proposition : faite (commitée), bloquée (pourquoi) ou écartée (pourquoi, avec l'interprétation retenue si elle était ambiguë). Agents arrêtés par la surveillance et limite de données autorisée, s'il y en a. Puis la version qui sera livrée (dernier tag (`git -C <slug-projet> describe --tags --abbrev=0`) + `Bump à livrer:`), les tests (chiffres réels) et la durée de la suite complète. Enfin la suite : `/factory:review` pour une revue de projet, `/factory:release` pour taguer et pousser.
+Une ligne par proposition : faite (commitée), bloquée (pourquoi) ou écartée (pourquoi, avec l'interprétation retenue si elle était ambiguë). Agents arrêtés par la surveillance et limite de données autorisée, s'il y en a. Puis la version qui sera livrée (`bash <scripts>/release.sh --simuler`, qui doit être celle des manifestes : sinon `MANIFESTES À ALIGNER`, signale-le), les tests (chiffres réels) et la durée de la suite complète. Enfin la suite : `/factory:review` pour une revue de projet, `/factory:release` pour taguer et pousser.
 
 Interdits : toucher au code avant que la spec reflète la proposition ; planifier une interface, une maquette ou un changement du design system que l'humain n'a pas approuvés ; corriger un bug sans test qui le reproduit ; élargir le périmètre ; assouplir un test ; fixer la stack sans l'humain ; dépasser la limite de données de test sans son accord ; taguer ou pousser.
