@@ -10,6 +10,8 @@ Tu livres ce que `/factory:improve` a commité depuis le dernier tag. Tu ne modi
 
 **Scripts** : `<scripts>` est le dossier `scripts/` du plugin, deux niveaux au-dessus du dossier de ce skill (`<dossier du skill>/../../scripts`), en chemin absolu ; lance-les depuis la racine du projet avec `bash <scripts>/<script>`. `release.sh` fait tout le mécanique : pré-vérifications, version, tag, retrait de `Bump à livrer:`, push sans jamais forcer.
 
+**Suivi** : lis la section `## Suivi` de `../build/SKILL.md` et applique-la, avec `suivi.sh début release $ARGUMENTS` en premier et ces étapes : `controles` (premier `release.sh`), `suite` (code 4 ; `ignorée` sinon), `livraison` (tag et push).
+
 **Langue** : tout ce que tu écris à l'humain est en français, en phrases courtes et mots courants, sans jargon.
 
 ## 1. Livrer

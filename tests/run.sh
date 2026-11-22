@@ -316,6 +316,57 @@ if t surveillance; then projet sv
   kill $a $b 2>/dev/null; wait 2>/dev/null
 fi
 
+if t suivi; then projet sj
+  # Valide suivi.json contre son schéma (jsonschema, sinon jq pour la seule syntaxe, sinon rien).
+  valide() {
+    if python3 -c 'import jsonschema' 2>/dev/null; then
+      python3 -c 'import json, jsonschema, sys; jsonschema.Draft202012Validator(json.load(open(sys.argv[2])), format_checker=jsonschema.FormatChecker()).validate(json.load(open(sys.argv[1])))' project/factory/suivi.json project/factory/suivi.schema.json
+    elif command -v jq >/dev/null; then jq -e . project/factory/suivi.json >/dev/null
+    else true; fi
+  }
+  champ() { sed -n "s/^  \"$1\": \"*\([^\",]*\)\"*,\$/\1/p" project/factory/suivi.json; }
+  etape() { grep "\"id\": \"$1\"" project/factory/suivi.json; }
+  lancer "$X/commit-tache.sh" T-002
+  verifier "sans suivi, les scripts n'en créent pas" '[ ! -f project/factory/suivi.json ]'
+  lancer "$X/suivi.sh" étape specifier en-cours; verifier "pas de suivi : code 2" '[ $code = 2 ]'
+  lancer "$X/suivi.sh" début build 'specs "a" \ b'
+  verifier "début : schéma copié, étapes de build, valide" '[ $code = 0 ] && [ -f project/factory/suivi.schema.json ] && [ "$(champ commande)" = build ] && [ "$(champ produit)" = demo ] && [ "$(grep -c "^    {\"id\"" project/factory/suivi.json)" = 7 ] && valide'
+  "$X/suivi.sh" étape specifier en-cours 'architect · "x"	y' >/dev/null
+  "$X/suivi.sh" étape specifier fait >/dev/null
+  verifier "étape faite, détail échappé" 'etape specifier | grep -q "\"statut\": \"fait\", \"progression\": 100" && etape specifier | grep -qF "architect · \\\"x\\\" y" && [ "$(champ progression)" = 15 ] && valide'
+  "$X/suivi.sh" étape design ignorée >/dev/null
+  verifier "étape ignorée exclue de la progression globale" '[ "$(champ progression)" = 16 ]'
+  "$X/suivi.sh" attente "quelle stack ?" >/dev/null
+  verifier "attente" '[ "$(champ statut)" = en-attente ]'
+  "$X/suivi.sh" étape boucle en-cours "developer · T-002" >/dev/null
+  verifier "boucle : reprise, avancement des tâches de plan.md" '[ "$(champ statut)" = en-cours ] && [ "$(champ etape_courante)" = boucle ] && etape boucle | grep -q "\"progression\": 33, \"faits\": 1, \"total\": 3"'
+  lancer "$X/suivi.sh" étape inconnue fait; verifier "étape inconnue : code 2" '[ $code = 2 ] && echo "$sortie" | grep -q "étapes : specifier"'
+  lancer "$X/suivi.sh" message grave x; verifier "niveau inconnu : code 2" '[ $code = 2 ]'
+  echo x >>demo/srv/a.rs; "$X/test-tache.sh" >/dev/null 2>&1; "$X/commit-tache.sh" T-002 >/dev/null
+  "$X/compteur.sh" T-003 corrections +1 >/dev/null
+  "$X/bloquer-tache.sh" T-003 "le tri ne passe pas" >/dev/null
+  "$X/commande.sh" >/dev/null 2>&1; "$X/compteur.sh" T-999 relances >/dev/null 2>&1
+  verifier "commit, correction, blocage et erreur consignés par les scripts" 'grep -q "\"niveau\": \"info\", \"etape\": \"boucle\", \"source\": \"commit-tache\", \"texte\": \"commit .* feat(T-002)" project/factory/suivi.json && grep -q "\"source\": \"compteur\", \"texte\": \"T-003 : correction 1/2\"" project/factory/suivi.json && grep -q "\"niveau\": \"alerte\", .*\"source\": \"bloquer-tache\", \"texte\": \"T-003 bloquée : le tri ne passe pas" project/factory/suivi.json && grep -q "\"niveau\": \"erreur\", .*\"texte\": \"tâche T-999 absente" project/factory/suivi.json && valide'
+  verifier "boucle à 100 % quand toutes les tâches sont faites ou bloquées" 'etape boucle | grep -q "\"progression\": 100, \"faits\": 3, \"total\": 3"'
+  lancer "$X/suivi.sh" suivi
+  lancer "$X/suivi.sh"
+  verifier "résumé" 'echo "$sortie" | head -1 | grep -q "^SUIVI: build · en-cours" && echo "$sortie" | grep -q "^ALERTE: .*T-003 bloquée" && echo "$sortie" | grep -q "^ERREUR: "'
+  lancer "$X/etat.sh"; verifier "etat.sh donne la ligne de suivi" 'echo "$sortie" | grep -q "^SUIVI: build"'
+  for i in 1 2 3; do "$X/suivi.sh" message info "m$i" >/dev/null & done; wait
+  verifier "écritures simultanées : aucune perdue" '[ "$(grep -c "\"texte\": \"m[123]\"" project/factory/suivi.json)" = 3 ] && valide'
+  "$X/suivi.sh" début build >/dev/null
+  verifier "début sur une construction en cours : reprise, rien d'effacé" '[ ! -f project/factory/suivi-precedent.json ] && grep -q "Reprise de build" project/factory/suivi.json && grep -q "T-003 bloquée" project/factory/suivi.json'
+  "$X/suivi.sh" fin terminé "v0.1.0" >/dev/null
+  verifier "fin : étapes restantes ignorées, 100 %" '[ "$(champ statut)" = terminé ] && [ "$(champ progression)" = 100 ] && etape stack | grep -q "\"statut\": \"ignorée\"" && ! grep -q "\"fin\": null," project/factory/suivi.json && valide'
+  "$X/suivi.sh" début improve "ajouter un export" >/dev/null
+  verifier "nouvelle commande : ancien suivi gardé à part" '[ -f project/factory/suivi-precedent.json ] && [ "$(champ commande)" = improve ] && ! grep -q "T-003 bloquée" project/factory/suivi.json'
+  J=$TMP/journal.jsonl; echo '{}' >"$J"
+  lancer env SURVEILLANCE_PAS=0.01 timeout 3 "$X/surveillance.sh" demo "$J"
+  verifier "surveillance : relevé d'activité dans le suivi" 'grep -q "^  \"activite\": {\"date\": \"[^\"]*\", \"texte\": \"ACTIF : " project/factory/suivi.json && valide'
+  lancer env SURVEILLANCE_PAS=0.01 SURVEILLANCE_SILENCE=0 timeout 10 "$X/surveillance.sh" demo "$TMP/absent.jsonl"
+  verifier "surveillance : alerte consignée, le suivi ne compte pas comme activité" 'echo "$sortie" | grep -q "SANS ACTIVITÉ" && grep -q "\"niveau\": \"alerte\", .*\"source\": \"surveillance\", \"texte\": \"surveillance : SANS ACTIVITÉ" project/factory/suivi.json'
+fi
+
 if t contrastes; then
   lancer "$X/contrastes.sh" '#000:#fff' '#777777:#ffffff:grand'
   verifier "ratios calculés" '[ $code = 0 ] && echo "$sortie" | grep -q "21,00:1 AA ok" && echo "$sortie" | grep -q "4,48:1 AA ok (seuil 3:1)"'

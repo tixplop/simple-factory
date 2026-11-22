@@ -11,6 +11,7 @@ e=$(empreinte)
 [ -n "$(git -C "$S" diff --cached "$(base)" --name-only)" ] || erreur "rien à commiter dans $S"
 h=$(head -1 "$L" 2>/dev/null)
 if [ "$(echo "$h" | cut -d' ' -f2)" != "$e" ] || ! echo "$h" | grep -q ' exit: 0 '; then
+  suivi message alerte "commit ${T} refusé : test de tâche pas vert sur ce diff"
   echo "REFUSÉ: le test de tâche tracé n'est pas vert sur ce diff (tracé : ${h:-aucun} ; empreinte actuelle : $e). Une passe de correction : « Corrections: relance test-tache.sh »."
   exit 1
 fi
@@ -26,3 +27,4 @@ else
   poser_champ "$T" Statut fait
 fi
 echo "COMMIT: $(git -C "$S" log -1 --format='%h %s')"
+suivi message info "commit $(git -C "$S" log -1 --format='%h %s')"

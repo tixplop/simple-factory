@@ -1,0 +1,221 @@
+#!/usr/bin/env bash
+# Suivi de la commande en cours dans project/factory/suivi.json (schéma : suivi.schema.json, copié à côté).
+# Seul ce script l'écrit, sous verrou, à chaque étape ou changement d'état ; les autres scripts y consignent
+# eux-mêmes leurs messages (fonction suivi de lib.sh), seulement si un suivi existe déjà.
+# Usage : suivi.sh début <build|improve|release|review|ideate> [arguments…]   nouveau suivi, ou reprise d'un suivi en cours
+#         suivi.sh étape <id> <en-cours|fait|ignorée|bloquée|échec> ["<détail>"]
+#         suivi.sh avancement <id> <faits> <total> ["<détail>"]
+#         suivi.sh message <info|alerte|erreur> "<texte>"
+#         suivi.sh attente "<question posée à l'humain>"
+#         suivi.sh activité "<relevé de la surveillance>"
+#         suivi.sh fin <terminé|échec|arrêté> ["<résumé>"]
+#         suivi.sh                                          résumé en lignes "CLÉ: valeur"
+# L'étape boucle suit seule les tâches de plan.md (faites ou bloquées / total) dès qu'elle a commencé.
+# Source des messages : $SUIVI_SOURCE, sinon orchestrateur. Codes : 0 ok · 2 erreur d'usage.
+D=$(cd "$(dirname "$0")" && pwd)
+export SUIVI_INTERNE=1 # pas de boucle : erreur() de lib.sh n'appelle pas suivi.sh depuis suivi.sh
+. "$D/lib.sh"
+J=$F/suivi.json
+
+# Étapes de chaque commande : id|poids|titre (le poids pèse dans la progression globale).
+etapes_de() {
+  case "$1" in
+    build) printf '%s\n' 'specifier|15|Spécifier et proposer la stack' 'stack|5|Validation de la stack' 'design|10|Design UX/UI' \
+      'plan|10|Plan des tâches' 'boucle|45|Réalisation des tâches' 'suite|10|Suite complète' 'livraison|5|Livraison v0.1.0' ;;
+    improve) printf '%s\n' 'verifications|5|Pré-vérifications' 'specifier|15|Spécifier et planifier' 'design|10|Approbation du design' \
+      'boucle|55|Réalisation des tâches' 'validation|15|Version et suite complète' ;;
+    release) printf '%s\n' 'controles|20|Contrôles avant livraison' 'suite|40|Suite complète' 'livraison|40|Tag et push' ;;
+    review) printf '%s\n' 'perimetre|10|Périmètre et version' 'revue|80|Revue du projet' 'rapport|10|Rapport' ;;
+    ideate) printf '%s\n' 'probleme|15|Problème et survie' 'perimetre|15|Périmètre' 'comportements|25|Comportements' \
+      'contraintes|10|Contraintes' 'interface|20|Interface' 'relecture|10|Relecture' 'cloture|5|Clôture' ;;
+    *) return 1 ;;
+  esac
+}
+
+champ() { sed -n "s/^  \"$1\": \"\(.*\)\",\$/\1/p" "$J" 2>/dev/null | head -1; }
+
+# Verrou : flock sur project/factory/.suivi.lock (libéré à la sortie, même sur erreur) ; sans flock (macOS),
+# un dossier verrou, repris s'il est abandonné depuis 5 s.
+verrou() {
+  if command -v flock >/dev/null; then exec 9>"$F/.suivi.lock"; flock -w 10 9; return 0; fi
+  V=$F/.suivi.lock.d n=0
+  until mkdir "$V" 2>/dev/null; do
+    n=$((n + 1)); [ $n -lt 50 ] || { rmdir "$V" 2>/dev/null; n=0; }
+    sleep 0.1
+  done
+  trap 'rmdir "$V" 2>/dev/null' EXIT
+}
+
+# Le programme awk lit le suivi actuel (disposition fixe : une étape, un message par ligne), applique OP et
+# réécrit tout. Les textes reçus par l'environnement sont échappés une fois ; ceux lus restent échappés.
+AWK='
+function esc(s,   j, c, o) { # sans gsub pour \ et " : leur remplacement diffère entre awk
+  gsub(/[\001-\037]/, " ", s); o = ""
+  for (j = 1; j <= length(s); j++) { c = substr(s, j, 1); o = o (c == "\\" ? "\\\\" : c == "\"" ? "\\\"" : c) }
+  return o
+}
+function get(s, k,   i, r, j, c, o) {
+  i = index(s, "\"" k "\": "); if (!i) return ""
+  r = substr(s, i + length(k) + 4)
+  if (substr(r, 1, 1) == "\"") {
+    o = ""
+    for (j = 2; j <= length(r); j++) { c = substr(r, j, 1); if (c == "\\") { o = o c substr(r, j + 1, 1); j++; continue }; if (c == "\"") break; o = o c }
+    return o
+  }
+  match(r, /^[^,}]*/); o = substr(r, 1, RLENGTH); return o == "null" ? "" : o
+}
+function unesc(v,   j, c, o) { o = ""; for (j = 1; j <= length(v); j++) { c = substr(v, j, 1); if (c == "\\") { j++; c = substr(v, j, 1) }; o = o c }; return o }
+function s(v) { return "\"" v "\"" }
+function n(v) { return v == "" ? "null" : "\"" v "\"" }
+function z(v) { return v == "" ? "null" : v }
+function msg(niv, t) { nm++; M[nm] = "{\"date\": " s(NOW) ", \"niveau\": " s(niv) ", \"etape\": " n(H["etape_courante"]) ", \"source\": " s(esc(SRC)) ", \"texte\": " s(t) "}" }
+function trouver(id,   i) { for (i = 1; i <= ne; i++) if (E[i, "id"] == id) return i; print "ERREUR: étape inconnue : " id " (étapes : " ids() ")" > "/dev/stderr"; exit 3 }
+function ids(   i, o) { o = ""; for (i = 1; i <= ne; i++) o = o (i > 1 ? ", " : "") E[i, "id"]; return o }
+function reprendre() { if (H["statut"] != "en-cours") { H["statut"] = "en-cours"; H["fin"] = "" } }
+BEGIN { NOW = ENVIRON["NOW"]; SRC = ENVIRON["SRC"]; OP = ENVIRON["OP"]; A1 = ENVIRON["A1"]; A2 = ENVIRON["A2"]; A3 = ENVIRON["A3"]; A4 = ENVIRON["A4"]
+  split("id titre poids statut progression faits total detail debut fin", K, " ") }
+/^  "etapes": \[/ { sec = "e"; next }
+/^  "messages": \[/ { sec = "m"; next }
+/^  \]/ { sec = ""; next }
+sec == "e" && /^    \{/ { ne++; for (i = 1; i in K; i++) E[ne, K[i]] = get($0, K[i]); next }
+sec == "m" && /^    \{/ { nm++; l = $0; sub(/,$/, "", l); sub(/^ +/, "", l); M[nm] = l; next }
+sec == "" && /^  "activite": \{/ { H["act_date"] = get($0, "date"); H["act_texte"] = get($0, "texte"); next }
+sec == "" && /^  "[a-z_]+": / { k = substr($0, 4); k = substr(k, 1, index(k, "\"") - 1); H[k] = get($0, k) }
+END {
+  if (OP == "init") {
+    H["commande"] = A1; H["arguments"] = esc(A2); H["statut"] = "en-cours"; H["debut"] = NOW; H["fin"] = ""; H["etape_courante"] = ""
+    nc = split(ENVIRON["CATALOGUE"], C, "\n")
+    for (i = 1; i <= nc; i++) { if (C[i] == "") continue; split(C[i], c, "|"); ne++
+      E[ne, "id"] = c[1]; E[ne, "poids"] = c[2]; E[ne, "titre"] = esc(c[3]); E[ne, "statut"] = "à-faire" }
+    msg("info", esc("Début de " A1 (A2 != "" ? " " A2 : "")))
+  } else if (OP == "reprise") {
+    reprendre(); msg("info", esc("Reprise de " H["commande"] (A2 != "" ? " : " A2 : "")))
+  } else if (OP == "etape") {
+    i = trouver(A1); reprendre(); E[i, "statut"] = A2; if (A3 != "") E[i, "detail"] = esc(A3)
+    if (E[i, "debut"] == "") E[i, "debut"] = NOW
+    if (A2 == "en-cours") { E[i, "fin"] = ""; H["etape_courante"] = A1 } else if (A2 != "ignorée") E[i, "fin"] = NOW
+    if (A2 == "ignorée" && E[i, "fin"] == "") E[i, "debut"] = ""
+    if (A2 == "bloquée") msg("alerte", E[i, "titre"] " : bloquée" (A3 != "" ? " : " esc(A3) : ""))
+    if (A2 == "échec") msg("erreur", E[i, "titre"] " : échec" (A3 != "" ? " : " esc(A3) : ""))
+  } else if (OP == "avancement") {
+    i = trouver(A1); reprendre(); E[i, "faits"] = A2; E[i, "total"] = A3; if (A4 != "") E[i, "detail"] = esc(A4)
+    if (E[i, "statut"] == "à-faire") { E[i, "statut"] = "en-cours"; E[i, "debut"] = NOW; H["etape_courante"] = A1 }
+  } else if (OP == "message") {
+    msg(A1, esc(A2))
+  } else if (OP == "attente") {
+    H["statut"] = "en-attente"; msg("info", esc("En attente de ta réponse : " A1))
+  } else if (OP == "activite") {
+    H["act_date"] = NOW; H["act_texte"] = esc(A1)
+  } else if (OP == "fin") {
+    for (i = 1; i <= ne; i++) {
+      if (A1 == "terminé" && E[i, "statut"] == "à-faire") E[i, "statut"] = "ignorée"
+      if (E[i, "statut"] == "en-cours" && A1 != "arrêté") { E[i, "statut"] = A1 == "terminé" ? "fait" : "échec"; E[i, "fin"] = NOW }
+    }
+    H["statut"] = A1; H["fin"] = NOW
+    msg(A1 == "terminé" ? "info" : A1 == "échec" ? "erreur" : "alerte", esc("Fin de " H["commande"] " : " A1 (A2 != "" ? " : " A2 : "")))
+  }
+  if (ENVIRON["PRODUIT"] != "") H["produit"] = ENVIRON["PRODUIT"]
+
+  # Boucle : avancement des tâches de plan.md, dès qu elle a commencé
+  pt = ENVIRON["PT"] + 0
+  for (i = 1; i <= ne; i++) if (E[i, "id"] == "boucle" && E[i, "statut"] != "à-faire" && E[i, "statut"] != "ignorée" && pt > 0) {
+    E[i, "faits"] = ENVIRON["PF"] + ENVIRON["PB"]; E[i, "total"] = pt }
+
+  # Progression par étape, puis globale (pondérée, étapes ignorées exclues)
+  sp = 0; sw = 0
+  for (i = 1; i <= ne; i++) {
+    t = E[i, "total"] + 0; f = E[i, "faits"] + 0
+    if (t > 0) { p = int(f * 100 / t); if (p > 100) p = 100 } else p = E[i, "statut"] == "fait" ? 100 : 0
+    E[i, "progression"] = p
+    if (E[i, "statut"] != "ignorée") { sp += p * E[i, "poids"]; sw += E[i, "poids"] }
+  }
+  H["progression"] = sw ? int(sp / sw) : 0
+  if (H["statut"] == "terminé") H["progression"] = 100
+  ci = ca = ce = 0; d = nm > 1000 ? nm - 999 : 1
+  for (j = d; j <= nm; j++) { v = get(M[j], "niveau"); if (v == "info") ci++; else if (v == "alerte") ca++; else if (v == "erreur") ce++ }
+
+  if (OP == "resume") {
+    print "SUIVI: " H["commande"] " · " H["statut"] " · " H["progression"] " % · étape : " (H["etape_courante"] != "" ? H["etape_courante"] : "aucune") " · mis à jour " H["mise_a_jour"]
+    for (i = 1; i <= ne; i++) print "ÉTAPE: " E[i, "id"] " " E[i, "statut"] " " E[i, "progression"] " %" (E[i, "total"] != "" ? " (" E[i, "faits"] "/" E[i, "total"] ")" : "") (E[i, "detail"] != "" ? " · " unesc(E[i, "detail"]) : "")
+    print "MESSAGES: " ci " info · " ca " alertes · " ce " erreurs"
+    for (j = d; j <= nm; j++) { v = get(M[j], "niveau"); if (v != "info") last[++nl] = toupper(v) ": " get(M[j], "date") " " unesc(get(M[j], "texte")) }
+    for (j = (nl > 5 ? nl - 4 : 1); j <= nl; j++) print last[j]
+    exit
+  }
+
+  print "{"
+  print "  \"$schema\": \"suivi.schema.json\","
+  print "  \"format\": 1,"
+  print "  \"commande\": " s(H["commande"]) ","
+  print "  \"arguments\": " s(H["arguments"]) ","
+  print "  \"produit\": " s(H["produit"]) ","
+  print "  \"statut\": " s(H["statut"]) ","
+  print "  \"debut\": " s(H["debut"]) ","
+  print "  \"mise_a_jour\": " s(NOW) ","
+  print "  \"fin\": " n(H["fin"]) ","
+  print "  \"progression\": " H["progression"] ","
+  print "  \"etape_courante\": " n(H["etape_courante"]) ","
+  print "  \"activite\": " (H["act_date"] == "" ? "null" : "{\"date\": " s(H["act_date"]) ", \"texte\": " s(H["act_texte"]) "}") ","
+  print "  \"compteurs\": {\"info\": " ci ", \"alerte\": " ca ", \"erreur\": " ce "},"
+  print "  \"etapes\": ["
+  for (i = 1; i <= ne; i++)
+    print "    {\"id\": " s(E[i, "id"]) ", \"titre\": " s(E[i, "titre"]) ", \"poids\": " E[i, "poids"] ", \"statut\": " s(E[i, "statut"]) \
+      ", \"progression\": " E[i, "progression"] ", \"faits\": " z(E[i, "faits"]) ", \"total\": " z(E[i, "total"]) \
+      ", \"detail\": " s(E[i, "detail"]) ", \"debut\": " n(E[i, "debut"]) ", \"fin\": " n(E[i, "fin"]) "}" (i < ne ? "," : "")
+  print "  ],"
+  print "  \"messages\": ["
+  for (j = d; j <= nm; j++) print "    " M[j] (j < nm ? "," : "")
+  print "  ]"
+  print "}"
+}'
+
+# Applique OP au suivi (réécriture atomique) ; résumé : affiche sans écrire.
+appliquer() {
+  t=$(taches)
+  export OP NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ) SRC=${SUIVI_SOURCE:-orchestrateur} PRODUIT=$(produit) \
+    PT=$(printf '%s\n' "$t" | grep -c .) PF=$(printf '%s\n' "$t" | awk -F'\t' '$2 == "fait"' | grep -c .) \
+    PB=$(printf '%s\n' "$t" | awk -F'\t' '$2 == "bloquée"' | grep -c .) A1=${A1:-} A2=${A2:-} A3=${A3:-} A4=${A4:-} CATALOGUE=${CATALOGUE:-}
+  src=$J; [ "$OP" = init ] && src=/dev/null
+  if [ "$OP" = resume ]; then awk "$AWK" "$src"; return; fi
+  awk "$AWK" "$src" >"$J.tmp" || { rm -f "$J.tmp"; exit 2; }
+  mv "$J.tmp" "$J"
+}
+
+statut_dans() { v=$1; shift; for x in "$@"; do [ "$v" = "$x" ] && return 0; done; return 1; }
+exiger_suivi() { [ -f "$J" ] || erreur "pas de suivi en cours ($J) : lance d'abord suivi.sh début <commande>"; }
+entier() { case "$1" in '' | *[!0-9]*) erreur "nombre attendu : $1" ;; esac; }
+
+case "${1:-}" in
+  "") exiger_suivi; OP=resume appliquer; exit ;;
+  début | debut)
+    c=${2:-}; CATALOGUE=$(etapes_de "$c") || erreur "commande inconnue : ${c:-rien} (build, improve, release, review, ideate)"
+    shift 2; A1=$c A2="$*"
+    mkdir -p "$F"; verrou
+    if [ "$(champ commande)" = "$c" ] && statut_dans "$(champ statut)" en-cours en-attente; then OP=reprise
+    else [ -f "$J" ] && mv "$J" "$F/suivi-precedent.json"; OP=init; fi
+    cp "$D/suivi.schema.json" "$F/suivi.schema.json"
+    appliquer ;;
+  étape | etape)
+    exiger_suivi; A1=${2:-} A2=${3:-} A3=${4:-}
+    [ -n "$A1" ] || erreur "usage : suivi.sh étape <id> <statut> [\"<détail>\"]"
+    statut_dans "$A2" en-cours fait ignorée bloquée échec || erreur "statut d'étape inconnu : ${A2:-rien} (en-cours, fait, ignorée, bloquée, échec)"
+    verrou; OP=etape appliquer ;;
+  avancement)
+    exiger_suivi; A1=${2:-} A2=${3:-} A3=${4:-} A4=${5:-}; entier "$A2"; entier "$A3"
+    verrou; OP=avancement appliquer ;;
+  message)
+    exiger_suivi; A1=${2:-} A2=${3:-}
+    statut_dans "$A1" info alerte erreur || erreur "niveau inconnu : ${A1:-rien} (info, alerte, erreur)"
+    [ -n "$A2" ] || erreur "texte du message manquant"
+    verrou; OP=message appliquer ;;
+  attente) exiger_suivi; A1=${2:-}; [ -n "$A1" ] || erreur "question manquante"; verrou; OP=attente appliquer ;;
+  activité | activite) exiger_suivi; A1=${2:-}; verrou; OP=activite appliquer ;;
+  fin)
+    exiger_suivi; A1=${2:-} A2=${3:-}
+    statut_dans "$A1" terminé échec arrêté || erreur "statut de fin inconnu : ${A1:-rien} (terminé, échec, arrêté)"
+    verrou; OP=fin appliquer ;;
+  *) erreur "action inconnue : $1 (début, étape, avancement, message, attente, activité, fin)" ;;
+esac
+r=$?
+[ $r = 0 ] && [ -f "$J" ] && echo "SUIVI: $(champ statut) · $(sed -n 's/^  "progression": \([0-9]*\),$/\1/p' "$J") %"
+exit $r

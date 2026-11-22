@@ -15,8 +15,17 @@ debut=$(date +%s)
 RS=$(cd "$S" 2>/dev/null && pwd -P)
 RS=${RS:-$(pwd -P)}
 
-# Fichiers modifiés depuis $1 min, hors .git
-modifies() { find "$S" project/factory -path '*/.git' -prune -o -type f -mmin "-$1" -print 2>/dev/null; }
+# Fichiers modifiés depuis $1 min, hors .git et hors suivi (écrit par ce script même : ce n'est pas l'agent)
+modifies() { find "$S" project/factory -path '*/.git' -prune -o -name 'suivi*' -prune -o -name '.suivi.lock*' -prune -o -type f -mmin "-$1" -print 2>/dev/null; }
+
+# signaler <ligne> [alerte] : la ligne pour l'orchestrateur, puis dans suivi.json s'il existe (alerte, ou relevé d'activité).
+signaler() {
+  echo "$1"
+  [ -f project/factory/suivi.json ] || return 0
+  if [ -n "${2:-}" ]; then a=(message alerte "surveillance : $1"); else a=(activité "$1"); fi
+  SUIVI_SOURCE=surveillance bash "$(dirname "$0")/suivi.sh" "${a[@]}" >/dev/null 2>&1
+  return 0
+}
 
 # Appels d'outils de l'agent, un par ligne (nom, puis les 300 premiers caractères de l'entrée), sans leur
 # identifiant. Lit le journal sans jamais l'afficher. Ne dépend pas des champs qui suivent l'entrée.
@@ -41,7 +50,7 @@ while :; do
   sleep "$PAS"
 
   m=$(du -sm "$S/.test-data" 2>/dev/null | cut -f1)
-  [ "${m:-0}" -lt $((l * 1024)) ] || { echo "DONNÉES DE TEST: $m Mo (limite $l Go)"; exit; }
+  [ "${m:-0}" -lt $((l * 1024)) ] || { signaler "DONNÉES DE TEST: $m Mo (limite $l Go)" alerte; exit; }
 
   tours=$((tours + 1))
   [ $((tours % 10)) -eq 0 ] || continue
@@ -55,14 +64,14 @@ while :; do
     muet=$((($(date +%s) - debut) / 60)) # pas encore de journal : silence compté depuis le lancement
   fi
   if [ "$muet" -ge "$SILENCE" ] && [ "$encours" = non ] && [ -z "$(modifies "$SILENCE" | head -1)" ]; then
-    echo "SANS ACTIVITÉ depuis $muet min : journal muet, aucun fichier modifié, aucune commande en cours"
+    signaler "SANS ACTIVITÉ depuis $muet min : journal muet, aucun fichier modifié, aucune commande en cours" alerte
     exit
   fi
 
   liste=$(appels)
   fin=$(printf '%s\n' "$liste" | tail -n "$REPET")
   if [ "$(printf '%s\n' "$fin" | grep -c .)" -ge "$REPET" ] && [ "$(printf '%s\n' "$fin" | sort -u | wc -l)" -eq 1 ]; then
-    echo "TOURNE EN ROND : $REPET fois de suite : $(printf '%s\n' "$fin" | tail -1 | cut -c1-100)"
+    signaler "TOURNE EN ROND : $REPET fois de suite : $(printf '%s\n' "$fin" | tail -1 | cut -c1-100)" alerte
     exit
   fi
 
@@ -71,6 +80,6 @@ while :; do
   format=""
   [ "$total" = 0 ] && grep -q '"type":"tool_use"' "$J" 2>/dev/null &&
     format=" ; FORMAT DU JOURNAL INCONNU : appels illisibles, TOURNE EN ROND ne peut plus être détecté"
-  echo "ACTIF : +$((total > avant ? total - avant : 0)) appels d'outils (dernier : ${dernier:-aucun}), journal muet depuis $muet min, $(modifies 5 | wc -l | tr -d ' ') fichiers modifiés en 5 min, commande limitée en cours : $encours$format"
+  signaler "ACTIF : +$((total > avant ? total - avant : 0)) appels d'outils (dernier : ${dernier:-aucun}), journal muet depuis $muet min, $(modifies 5 | wc -l | tr -d ' ') fichiers modifiés en 5 min, commande limitée en cours : $encours$format"
   avant=$total
 done

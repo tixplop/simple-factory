@@ -34,6 +34,15 @@ Arrête-la (TaskStop) avant toute question à l'humain et dès que l'agent a fin
 
 **Données de test** : alerte `DONNÉES DE TEST` (arrête l'agent avec TaskStop, puis `rm -rf <slug-projet>/.test-data`), ou `DONNÉES À ARBITRER` signalé par le `developer`. C'est la seule autre pause de la construction : AskUserQuestion qui précise quel jeu de données, sa taille, la limite et pourquoi elle est atteinte. Options : « Réduire le jeu de données (Recommandé) » ou « Autoriser <n> Go », chacune avec sa conséquence (place disque, durée, ce que le test ne prouvera plus). Ajoute à `project/factory/decisions.md` une `DEC-nnn — Données de test : <jeu>` (numéro : `bash <scripts>/numeros.sh`) avec `Validation humaine: <option> retenue (<date>)`. Si plus de place est autorisée, mets à jour `Limite données de test:` dans plan.md. Puis relance le `developer`, `Cibles: T-nnn`, `Note: données de test : <décision>`. **Ne dépasse jamais la limite sans cet accord.**
 
+## Suivi
+`project/factory/suivi.json` (schéma : `suivi.schema.json`, à côté) donne à l'humain, à tout moment, les étapes de la commande, la progression de chacune et la progression globale, et les messages, alertes et erreurs. Seul `bash <scripts>/suivi.sh` l'écrit : ne l'écris ni ne le lis toi-même. Les scripts y consignent seuls ce qu'ils font (commits, corrections, blocages, suites, livraison, erreurs) et la surveillance ses relevés et ses alertes. Toi, tu signales chaque changement d'étape ou d'état :
+- `suivi.sh début build $ARGUMENTS` après l'étape 0, quand la construction continue (une construction interrompue reprend son suivi) ;
+- `suivi.sh étape <id> en-cours "<agent · cible>"` à l'ouverture d'une étape et à chaque agent lancé ; en la quittant, `fait`, `ignorée` (rien à y faire), `bloquée` ou `échec`, avec la cause. Étapes : `specifier` (1), `stack` (2), `design` (3, ux-designer), `plan` (3, architect et contrôle du plan), `boucle` (4 ; son avancement en tâches se calcule seul), `suite` (5, avec l'allègement), `livraison` (5, version et tag) ;
+- `suivi.sh attente "<sujet>"` juste avant chaque question à l'humain ; l'étape suivante remet le suivi en cours ;
+- `suivi.sh message <info|alerte|erreur> "<texte>"` pour ce que tu signales à l'humain sans qu'un script l'ait écrit : agent relancé ou arrêté, Playwright indisponible, défauts du plan restants, données de test arbitrées ;
+- `suivi.sh fin <terminé|échec|arrêté> "<résumé en une ligne>"` avant le rapport final, ou quand tu t'arrêtes.
+Un appel à `suivi.sh` qui échoue ne bloque jamais la construction : signale-le dans le rapport.
+
 Prompt d'appel d'un agent, rien d'autre (l'agent lit lui-même ce dont il a besoin) :
 ```
 Mode: <build|évolution|déblocage, ou rien>

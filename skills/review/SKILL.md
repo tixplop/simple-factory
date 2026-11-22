@@ -6,9 +6,11 @@ argument-hint: "[dépôt entier | <tag> | <tag>..<ref>] [slug]"
 
 # factory:review — revue de projet à la demande
 
-Tu délègues à l'agent `factory:release-reviewer`. Tu ne modifies aucun fichier, tu ne commites ni ne tagues rien, tu ne lis pas le rapport : tu te fies au retour de l'agent.
+Tu délègues à l'agent `factory:release-reviewer`. Tu ne modifies aucun fichier (hors suivi), tu ne commites ni ne tagues rien, tu ne lis pas le rapport : tu te fies au retour de l'agent.
 
 **Langue** : tout ce que tu écris à l'humain est en français, en phrases courtes et mots courants, sans jargon.
+
+**Suivi** : lis la section `## Suivi` de `../build/SKILL.md` et applique-la, avec `suivi.sh début review $ARGUMENTS` après les pré-vérifications et ces étapes : `perimetre` (1), `revue` (2), `rapport` (3). C'est le seul fichier que tu fais écrire.
 
 ## 0. Pré-vérifications
 `<scripts>` est le dossier `scripts/` du plugin, deux niveaux au-dessus du dossier de ce skill (`<dossier du skill>/../../scripts`), en chemin absolu ; lance-les depuis la racine du projet avec `bash <scripts>/<script>`.

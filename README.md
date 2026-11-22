@@ -48,6 +48,8 @@ Boucle, tâche par tâche : developer → contrôles par script (`verifier-tache
 
 Mémoire (`project/factory/`) : `spec.md` (REQ et critères d'acceptation), `plan.md` (commandes, tâches, `Bump à livrer:` tant qu'une évolution n'est pas livrée), `last-test.log` (dernier test de tâche, non versionné), `full-test.log` (dernière suite complète, avec son commit et sa durée, non versionné), `decisions.md` (stack et décisions structurantes), `design.md` (design UX/UI, si interface), `design-system.md` (tokens, composants et règles d'usage sur lesquels l'application s'appuie : nouveau produit à interface graphique ou TUI), `maquettes/` (pages HTML et captures PNG des maquettes et du design system, avec le MCP Playwright), `design-proposal.md` (dernière proposition de design soumise à ton approbation en évolution : parcours d'exemple, maquettes avant/après, changements du design system). Ces fichiers décrivent l'état actuel : les tâches faites ou bloquées partent dans `plan-archive.md` au début de chaque évolution, et le texte remplacé d'une REQ ou d'une vue dans `spec-archive.md` et `design-archive.md` ; les anciennes versions de maquettes dans `maquettes/archive/`. Les agents ne lisent pas les archives. L'historique, c'est aussi `git log` et les tags de `<slug-projet>/`.
 
+Suivi (`project/factory/suivi.json`, schéma `suivi.schema.json` à côté) : l'état de la commande en cours (`build`, `improve`, `release`, `review`, `ideate`), à lire par toi ou par un outil. Étapes avec leur statut (`à-faire`, `en-cours`, `fait`, `ignorée`, `bloquée`, `échec`), leur détail et leur progression (en tâches pour la boucle), progression globale pondérée, `en-attente` quand une question t'attend, dernier relevé de la surveillance, messages datés `info`, `alerte` et `erreur` avec leur source. Mis à jour à chaque étape par l'orchestrateur, et par les scripts eux-mêmes à chaque commit, correction, blocage, suite, livraison, alerte ou erreur. Une nouvelle commande range le suivi précédent dans `suivi-precedent.json` ; la même commande, interrompue puis relancée, reprend le sien.
+
 Carte du code (`<slug-projet>/CARTE.md`, versionnée avec le code) : une ligne par fichier ou dossier (rôle, points d'entrée) et une par fonctionnalité (REQ → fichiers), 150 lignes au plus. Les agents la lisent avant de chercher dans le code, au lieu de refaire ce repérage à chaque tâche. Le développeur la met à jour dans le diff de sa tâche ; le relecteur le vérifie sur ce seul diff. Un produit plus ancien qui n'en a pas reçoit, à sa prochaine évolution, une tâche qui l'écrit.
 
 ## Scripts
@@ -65,7 +67,8 @@ Le mécanique est dans `scripts/` (bash, git, coreutils ; Node seulement pour le
 | `version.sh` | version dans les manifestes (`package.json`, `Cargo.toml`, `pyproject.toml`, `pubspec.yaml`, verrous compris) : seule écriture de la version |
 | `release.sh`, `perimetre-review.sh` | livraison (version, tag, push sans forcer) ; périmètre, version et slug d'une revue |
 | `rendre-maquette.sh`, `contrastes.sh` | maquette HTML → PNG avec Playwright (repli : MCP) ; ratios de contraste WCAG |
-| `surveillance.sh` | surveillance d'un agent (outil Monitor) |
+| `surveillance.sh` | surveillance d'un agent (outil Monitor) ; relevés et alertes aussi dans le suivi |
+| `suivi.sh`, `suivi.schema.json` | seule écriture de `suivi.json` (étapes, progression, messages), sous verrou ; sans argument, un résumé |
 
 Tests : `bash tests/run.sh [motif]` (faux projet dans un dossier temporaire).
 

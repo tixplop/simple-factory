@@ -18,6 +18,8 @@ Un seul agent à la fois : attends la fin de l'un avant de lancer le suivant, ca
 
 **Surveillance** : lis la section `## Surveillance` de `../build/SKILL.md` (depuis le dossier de ce skill) et applique-la à tous les agents (agent bloqué, données de test).
 
+**Suivi** : lis la section `## Suivi` de `../build/SKILL.md` et applique-la, avec `suivi.sh début improve $ARGUMENTS` après les pré-vérifications et ces étapes : `verifications` (0), `specifier` (1 : architect, stack, bump, contrôle du plan), `design` (1 bis ; `ignorée` sans design), `boucle` (2), `validation` (3 : version et suite complète).
+
 Prompt d'appel d'un agent, rien d'autre :
 ```
 Mode: <évolution|déblocage, ou rien>

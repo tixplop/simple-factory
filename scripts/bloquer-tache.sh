@@ -27,3 +27,4 @@ poser_champ "$T" Statut bloquée
 poser_champ "$T" Cause "$cause"
 [ -f "$P" ] && poser_champ "$T" Travail "$P"
 echo "STATUT: $T bloquée"
+suivi message alerte "$T bloquée : $cause${P:+ (travail gardé dans $P)}"

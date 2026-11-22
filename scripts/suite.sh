@@ -14,9 +14,11 @@ git -C "$S" rev-parse -q --verify HEAD >/dev/null || erreur "le dépôt $S n'a a
 h=$(git -C "$S" rev-parse --short HEAD)
 arbre=propre; [ -z "$(git -C "$S" status --porcelain)" ] || arbre=modifié
 
-verdict() { # durée
+verdict() { # durée, résultat
   b=ok; [ "$1" -le $BUDGET ] || b="dépassé (plus de $BUDGET s)"
   echo "SUITE: $2 · durée: $1 s · BUDGET: $b"
+  case "$2" in rouge*) suivi message erreur "suite complète $2 sur $h ($1 s)" ;; *) suivi message info "suite complète $2 sur $h ($1 s)" ;; esac
+  [ "$b" = ok ] || suivi message alerte "budget de la suite dépassé : $1 s (plus de $BUDGET s)"
 }
 
 if [ "${1:-}" != --forcer ] && [ $arbre = propre ] && head -1 "$L" 2>/dev/null | grep -q "^commit: $h exit: 0 "; then
