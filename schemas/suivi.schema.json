@@ -41,6 +41,10 @@
       }
     },
     "etapes": { "type": "array", "items": { "$ref": "#/$defs/etape" } },
+    "taches": {
+      "type": "array", "items": { "$ref": "#/$defs/tache" },
+      "description": "Tâches de plan.md, dans son ordre (vide sans plan). Statut, corrections et relances relus dans plan.md à chaque écriture. Absent des suivis écrits avant son ajout."
+    },
     "messages": {
       "type": "array", "maxItems": 1000,
       "description": "Messages, alertes et erreurs, du plus ancien au plus récent (les 1000 derniers).",
@@ -68,6 +72,28 @@
         "detail": { "type": "string", "description": "Qui fait quoi, ou la cause d'un blocage ou d'un échec." },
         "debut": { "$ref": "#/$defs/dateOuNull" },
         "fin": { "$ref": "#/$defs/dateOuNull" }
+      }
+    },
+    "tache": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "titre", "statut", "phase", "progression", "corrections", "relances", "detail", "debut", "fin"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^T-[0-9]+$" },
+        "titre": { "type": "string" },
+        "statut": {
+          "enum": ["à-faire", "en-cours", "fait", "bloquée"],
+          "description": "en-cours : à-faire dans plan.md avec une phase ; fait et bloquée : lus dans plan.md."
+        },
+        "phase": {
+          "enum": ["développement", "correction", "contrôles", "relecture", null],
+          "description": "Phase de la tâche en cours (gardée pour une tâche bloquée, null une fois faite) : développement (developer), correction (passe de correction comptée), contrôles (verifier-tache.sh), relecture (reviewer)."
+        },
+        "progression": { "$ref": "#/$defs/pourcentage", "description": "Selon la phase : développement 25, correction 40, contrôles 60, relecture 80 ; fait 100 ; à-faire 0 ; bloquée : celle du blocage." },
+        "corrections": { "type": "integer", "minimum": 0, "description": "Passes de correction (2 au plus avant blocage)." },
+        "relances": { "type": "integer", "minimum": 0, "description": "Agents relancés sur la tâche." },
+        "detail": { "type": "string", "description": "Détail de la dernière phase (agent, correction n/2)." },
+        "debut": { "$ref": "#/$defs/dateOuNull", "description": "Première phase de la tâche." },
+        "fin": { "$ref": "#/$defs/dateOuNull", "description": "Tâche faite ou bloquée." }
       }
     },
     "message": {

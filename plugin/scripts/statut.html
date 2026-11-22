@@ -66,6 +66,29 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .04em; color: v
 .msg.erreur { border-color: var(--erreur); background: var(--fond-erreur); }
 .msg .meta { font-size: 12px; color: var(--doux); font-variant-numeric: tabular-nums; }
 .msg .texte { word-break: break-word; }
+.taches-resume { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--doux); margin-bottom: 8px; }
+.taches-resume b { color: var(--texte); font-variant-numeric: tabular-nums; }
+.segments { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: var(--piste); margin-bottom: 14px; }
+.segments > div { height: 100%; } .seg-fait { background: var(--ok); } .seg-en-cours { background: var(--accent); } .seg-bloquée { background: var(--alerte); }
+.tache-active { border-left: 4px solid var(--accent); margin-bottom: 10px; }
+.tache-active .haut { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.tache-active .barre { margin: 10px 0 8px; }
+.phases { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.phase { font-size: 12px; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--trait); color: var(--doux); }
+.phase.passee { color: var(--ok); border-color: var(--ok); }
+.phase.actuelle { color: #fff; background: var(--accent); border-color: var(--accent); font-weight: 600; }
+.phase.actuelle.correction { background: var(--alerte); border-color: var(--alerte); }
+.compteurs-tache { font-size: 13px; color: var(--doux); }
+.compteurs-tache .attention { color: var(--alerte); font-weight: 600; }
+.liste-taches { list-style: none; margin: 0; padding: 4px 16px; }
+.liste-taches li { display: grid; grid-template-columns: 22px 64px 1fr auto; gap: 8px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--trait); font-size: 14px; }
+.liste-taches li:first-child { border-top: 0; }
+.liste-taches .id { color: var(--doux); font-variant-numeric: tabular-nums; }
+.liste-taches .fait .id, .liste-taches .fait .nom { color: var(--doux); }
+.liste-taches .bloquée .nom { color: var(--alerte); }
+.marque { font-weight: 700; text-align: center; } .fait .marque { color: var(--ok); } .bloquée .marque { color: var(--alerte); } .en-cours .marque { color: var(--accent); } .à-faire .marque { color: var(--neutre); }
+details.faites { margin-top: 10px; } details.faites summary { cursor: pointer; color: var(--doux); font-size: 14px; padding: 4px 0; }
+@media (max-width: 520px) { .liste-taches li { grid-template-columns: 18px 52px 1fr; } .liste-taches li .droite { grid-column: 3; text-align: left; } }
 .vide { color: var(--doux); }
 footer { margin-top: 28px; font-size: 13px; color: var(--doux); display: flex; align-items: center; gap: 8px; }
 .point { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
@@ -81,7 +104,7 @@ footer { margin-top: 28px; font-size: 13px; color: var(--doux); display: flex; a
 (function () {
   var CHEMIN = "project/factory/suivis/suivi";
   var PERIODE = 2000;
-  var suivi = null, luLe = 0, filtre = "tout", empreinte = "";
+  var suivi = null, luLe = 0, filtre = "tout", empreinte = "", faitesOuvertes = false;
   var enHttp = /^https?:$/.test(location.protocol);
 
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
@@ -165,6 +188,31 @@ footer { margin-top: 28px; font-size: 13px; color: var(--doux); display: flex; a
     });
     c.appendChild(ol);
 
+    var T = S.taches || [];
+    if (T.length) {
+      var nb = { "fait": 0, "en-cours": 0, "bloquée": 0, "à-faire": 0 };
+      T.forEach(function (t) { nb[t.statut] = (nb[t.statut] || 0) + 1; });
+      c.appendChild(el("h2", null, "Tâches"));
+      var r = el("div", "taches-resume");
+      [["fait", "faites"], ["en-cours", "en cours"], ["bloquée", "bloquées"], ["à-faire", "à faire"]].forEach(function (p) {
+        var x = el("span"); x.appendChild(el("b", null, String(nb[p[0]]))); x.appendChild(document.createTextNode(" " + p[1])); r.appendChild(x); });
+      c.appendChild(r);
+      var seg = el("div", "segments"); seg.setAttribute("role", "img");
+      seg.setAttribute("aria-label", nb["fait"] + " faites, " + nb["en-cours"] + " en cours, " + nb["bloquée"] + " bloquées sur " + T.length);
+      ["fait", "en-cours", "bloquée"].forEach(function (k) { if (nb[k]) { var d = el("div", "seg-" + k); d.style.width = nb[k] * 100 / T.length + "%"; seg.appendChild(d); } });
+      c.appendChild(seg);
+      T.filter(function (t) { return t.statut === "en-cours"; }).forEach(function (t) { c.appendChild(tacheActive(t)); });
+      var autres = T.filter(function (t) { return t.statut === "à-faire" || t.statut === "bloquée"; });
+      if (autres.length) c.appendChild(listeTaches(autres));
+      var faites = T.filter(function (t) { return t.statut === "fait"; });
+      if (faites.length) {
+        var det = el("details", "faites"); det.open = faitesOuvertes;
+        det.addEventListener("toggle", function () { faitesOuvertes = det.open; });
+        det.appendChild(el("summary", null, faites.length + (faites.length > 1 ? " tâches faites" : " tâche faite")));
+        det.appendChild(listeTaches(faites)); c.appendChild(det);
+      }
+    }
+
     c.appendChild(el("h2", null, "Messages"));
     var f = el("div", "filtres");
     [["tout", "Tout"], ["info", "Info (" + S.compteurs.info + ")"], ["alerte", "Alertes (" + S.compteurs.alerte + ")"], ["erreur", "Erreurs (" + S.compteurs.erreur + ")"]]
@@ -179,6 +227,46 @@ footer { margin-top: 28px; font-size: 13px; color: var(--doux); display: flex; a
       ul.appendChild(li);
     });
     c.appendChild(ul);
+  }
+  var PHASES = [["développement", "Développement"], ["contrôles", "Contrôles"], ["relecture", "Relecture"], ["commit", "Commit"]];
+  function tacheActive(t) {
+    var carte = el("div", "carte tache-active"), h = el("div", "haut");
+    h.appendChild(el("div", "titre", t.id + " — " + t.titre));
+    var deb = date(t.debut);
+    h.appendChild(el("div", "droite", t.progression + " %" + (deb ? " · " + duree(Date.now() - deb) : "")));
+    carte.appendChild(h);
+    if (t.detail) carte.appendChild(el("div", "detail", t.detail));
+    carte.appendChild(barre(t.progression, t.phase === "correction" ? "bloque" : ""));
+    var ph = el("div", "phases"), rang = t.phase === "correction" ? 0 : PHASES.map(function (p) { return p[0]; }).indexOf(t.phase);
+    PHASES.forEach(function (p, i) {
+      var actuelle = i === rang, x = el("span", "phase" + (i < rang ? " passee" : actuelle ? " actuelle" + (t.phase === "correction" ? " correction" : "") : ""),
+        actuelle && t.phase === "correction" ? "Correction" : p[1]);
+      if (actuelle) x.setAttribute("aria-current", "step");
+      ph.appendChild(x);
+    });
+    carte.appendChild(ph);
+    if (t.corrections || t.relances) {
+      var k = el("div", "compteurs-tache"); k.style.marginTop = "8px";
+      if (t.corrections) k.appendChild(el("span", t.corrections >= 2 ? "attention" : "", "Corrections : " + t.corrections + "/2"));
+      if (t.corrections && t.relances) k.appendChild(document.createTextNode(" · "));
+      if (t.relances) k.appendChild(el("span", "attention", "Relances : " + t.relances + "/1"));
+      carte.appendChild(k);
+    }
+    return carte;
+  }
+  var MARQUE = { "fait": "✓", "bloquée": "!", "à-faire": "○", "en-cours": "•" };
+  function listeTaches(T) {
+    var ul = el("ul", "liste-taches carte");
+    T.forEach(function (t) {
+      var li = el("li", t.statut), deb = date(t.debut), fin = date(t.fin);
+      li.appendChild(el("span", "marque", MARQUE[t.statut] || ""));
+      li.appendChild(el("span", "id", t.id));
+      li.appendChild(el("span", "nom", t.titre));
+      li.appendChild(el("span", "droite", t.statut === "bloquée" ? "bloquée" + (t.corrections ? " · " + t.corrections + " corr." : "")
+        : t.statut === "fait" ? (deb && fin ? duree(fin - deb) : "faite") + (t.corrections ? " · " + t.corrections + " corr." : "") : "à faire"));
+      ul.appendChild(li);
+    });
+    return ul;
   }
   function barre(p, cls) { var b = el("div", "barre " + (cls || "")), i = el("div"); i.style.width = Math.max(0, Math.min(100, p)) + "%"; b.appendChild(i); return b; }
 

@@ -330,7 +330,7 @@ if t suivi; then projet sj
   verifier "sans suivi, les scripts n'en créent pas" '[ ! -f project/factory/suivis/suivi.json ]'
   lancer "$X/suivi.sh" étape specifier en-cours; verifier "pas de suivi : code 2" '[ $code = 2 ]'
   lancer "$X/suivi.sh" début build 'specs "a" \ b'
-  verifier "début : dans suivis/, schéma référencé par son URL, pas copié, étapes de build, valide" '[ $code = 0 ] && [ -z "$(find project -name "*.schema.json")" ] && grep -q "^  \"\$schema\": \"$(sed -n "s/^  \"\$id\": \"\(.*\)\",$/\1/p" "$R/schemas/suivi.schema.json")\"," project/factory/suivis/suivi.json && [ "$(champ commande)" = build ] && [ "$(champ produit)" = demo ] && [ "$(grep -c "^    {\"id\"" project/factory/suivis/suivi.json)" = 7 ] && valide'
+  verifier "début : dans suivis/, schéma référencé par son URL, pas copié, étapes de build, valide" '[ $code = 0 ] && [ -z "$(find project -name "*.schema.json")" ] && grep -q "^  \"\$schema\": \"$(sed -n "s/^  \"\$id\": \"\(.*\)\",$/\1/p" "$R/schemas/suivi.schema.json")\"," project/factory/suivis/suivi.json && [ "$(champ commande)" = build ] && [ "$(champ produit)" = demo ] && [ "$(grep -c "^    {\"id\": \"[a-z]" project/factory/suivis/suivi.json)" = 7 ] && valide'
   verifier "début : page de statut à la racine du projet, suivi.js = suivi.json" 'echo "$sortie" | grep -qx "PAGE: $PWD/statut.html" && cmp -s statut.html "$X/statut.html" && [ "$(sed "1s/^suiviRecu(//;\$s/);\$//" project/factory/suivis/suivi.js)" = "$(cat project/factory/suivis/suivi.json)" ]'
   "$X/suivi.sh" étape specifier en-cours 'architect · "x"	y' >/dev/null
   verifier "chaque écriture met suivi.js à jour" 'grep -q "architect · " project/factory/suivis/suivi.js'
@@ -346,11 +346,20 @@ if t suivi; then projet sj
   verifier "boucle : reprise, avancement des tâches de plan.md" '[ "$(champ statut)" = en-cours ] && [ "$(champ etape_courante)" = boucle ] && etape boucle | grep -q "\"progression\": 33, \"faits\": 1, \"total\": 3"'
   lancer "$X/suivi.sh" étape inconnue fait; verifier "étape inconnue : code 2" '[ $code = 2 ] && echo "$sortie" | grep -q "étapes : specifier"'
   lancer "$X/suivi.sh" message grave x; verifier "niveau inconnu : code 2" '[ $code = 2 ]'
+  verifier "tâches de plan.md dans le suivi, à faire sans phase" 'etape T-002 | grep -q "\"statut\": \"à-faire\", \"phase\": null, \"progression\": 0" && valide'
+  "$X/suivi.sh" tâche T-002 développement "developer" >/dev/null
+  verifier "tâche en développement : en cours, 25 %, datée" 'etape T-002 | grep -q "\"statut\": \"en-cours\", \"phase\": \"développement\", \"progression\": 25, .*\"detail\": \"developer\", \"debut\": \"[0-9]" && valide'
+  lancer "$X/suivi.sh" tâche T-999 relecture; verifier "tâche absente du plan : code 2" '[ $code = 2 ]'
+  lancer "$X/suivi.sh" tâche T-002 sieste; verifier "phase inconnue : code 2" '[ $code = 2 ]'
+  "$X/verifier-tache.sh" T-002 >/dev/null 2>&1
+  verifier "verifier-tache.sh passe la tâche en contrôles" 'etape T-002 | grep -q "\"phase\": \"contrôles\", \"progression\": 60"'
+  lancer "$X/suivi.sh"; verifier "résumé : tâche en cours et décompte" 'echo "$sortie" | grep -q "^TÂCHE: T-002 contrôles 60 %" && echo "$sortie" | grep -q "^TÂCHES: 1 faites · 1 en cours · 0 bloquées · 1 à faire"'
   echo x >>demo/srv/a.rs; "$X/test-tache.sh" >/dev/null 2>&1; "$X/commit-tache.sh" T-002 >/dev/null
   "$X/compteur.sh" T-003 corrections +1 >/dev/null
   "$X/bloquer-tache.sh" T-003 "le tri ne passe pas" >/dev/null
   "$X/commande.sh" >/dev/null 2>&1; "$X/compteur.sh" T-999 relances >/dev/null 2>&1
   verifier "commit, correction, blocage et erreur consignés par les scripts" 'grep -q "\"niveau\": \"info\", \"etape\": \"boucle\", \"source\": \"commit-tache\", \"texte\": \"commit .* feat(T-002)" project/factory/suivis/suivi.json && grep -q "\"source\": \"compteur\", \"texte\": \"T-003 : correction 1/2\"" project/factory/suivis/suivi.json && grep -q "\"niveau\": \"alerte\", .*\"source\": \"bloquer-tache\", \"texte\": \"T-003 bloquée : le tri ne passe pas" project/factory/suivis/suivi.json && grep -q "\"niveau\": \"erreur\", .*\"texte\": \"tâche T-999 absente" project/factory/suivis/suivi.json && valide'
+  verifier "tâche commitée : faite, 100 %, sans phase, fin datée ; correction comptée puis blocage" 'etape T-002 | grep -q "\"statut\": \"fait\", \"phase\": null, \"progression\": 100, .*\"fin\": \"[0-9]" && etape T-003 | grep -q "\"statut\": \"bloquée\", \"phase\": \"correction\", \"progression\": 40, \"corrections\": 1, .*\"detail\": \"correction 1/2\", .*\"fin\": \"[0-9]" && valide'
   verifier "boucle à 100 % quand toutes les tâches sont faites ou bloquées" 'etape boucle | grep -q "\"progression\": 100, \"faits\": 3, \"total\": 3"'
   lancer "$X/suivi.sh" suivi
   lancer "$X/suivi.sh"

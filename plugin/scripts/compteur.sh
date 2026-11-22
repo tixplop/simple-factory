@@ -26,6 +26,7 @@ case "${2:-}" in corrections) c=Corrections max=2 ;; relances) c=Relances max=1 
 v=$(champ_tache "$T" $c); v=${v:-0}
 if [ "${3:-}" = +1 ]; then
   v=$((v + 1)); poser_champ "$T" $c $v
+  [ "$2" = corrections ] && suivi tâche "$T" correction "correction $v/$max"
   echo "$v"
   if [ $v -gt $max ]; then echo "LIMITE DÉPASSÉE: $T, $v ${2} (max $max)"; suivi message alerte "$T : limite de $2 dépassée ($v, max $max)"; exit 1; fi
   suivi message info "$T : ${2%s} $v/$max"

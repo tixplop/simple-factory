@@ -12,6 +12,7 @@ exiger_produit
 set -f
 T=${1:-}; [ -n "$T" ] || erreur "usage : verifier-tache.sh T-nnn"
 [ -n "$(bloc_tache "$T")" ] || erreur "tâche $T absente de $PLAN"
+suivi tâche "$T" contrôles
 n=0
 defaut() { echo "DÉFAUT: $*"; n=$((n + 1)); }
 
