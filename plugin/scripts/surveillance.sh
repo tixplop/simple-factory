@@ -16,12 +16,12 @@ RS=$(cd "$S" 2>/dev/null && pwd -P)
 RS=${RS:-$(pwd -P)}
 
 # Fichiers modifiés depuis $1 min, hors .git et hors suivi (écrit par ce script même : ce n'est pas l'agent)
-modifies() { find "$S" project/factory -path '*/.git' -prune -o -name 'suivi*' -prune -o -name '.suivi.lock*' -prune -o -type f -mmin "-$1" -print 2>/dev/null; }
+modifies() { find "$S" project/factory -path '*/.git' -prune -o -path project/factory/suivis -prune -o -type f -mmin "-$1" -print 2>/dev/null; }
 
-# signaler <ligne> [alerte] : la ligne pour l'orchestrateur, puis dans suivi.json s'il existe (alerte, ou relevé d'activité).
+# signaler <ligne> [alerte] : la ligne pour l'orchestrateur, puis dans suivis/suivi.json s'il existe (alerte, ou relevé d'activité).
 signaler() {
   echo "$1"
-  [ -f project/factory/suivi.json ] || return 0
+  [ -f project/factory/suivis/suivi.json ] || return 0
   if [ -n "${2:-}" ]; then a=(message alerte "surveillance : $1"); else a=(activité "$1"); fi
   SUIVI_SOURCE=surveillance bash "$(dirname "$0")/suivi.sh" "${a[@]}" >/dev/null 2>&1
   return 0

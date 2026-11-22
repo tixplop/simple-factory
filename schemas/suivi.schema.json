@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "suivi.schema.json",
+  "$id": "https://raw.githubusercontent.com/tixplop/simple-factory/master/schemas/suivi.schema.json",
   "title": "Suivi d'une commande de la factory",
-  "description": "project/factory/suivi.json : étapes de la commande en cours (build, improve, release, review, ideate), progression par étape et globale, messages, alertes et erreurs. Écrit uniquement par scripts/suivi.sh, à chaque étape ou changement d'état.",
+  "description": "project/factory/suivis/suivi.json (et suivi-precedent.json) : étapes de la commande en cours (build, improve, release, review, ideate), progression par étape et globale, messages, alertes et erreurs. Écrit uniquement par plugin/scripts/suivi.sh, à chaque étape ou changement d'état.",
   "type": "object",
   "additionalProperties": false,
   "required": ["$schema", "format", "commande", "arguments", "produit", "statut", "debut", "mise_a_jour", "fin", "progression", "etape_courante", "activite", "compteurs", "etapes", "messages"],
   "properties": {
-    "$schema": { "type": "string", "description": "Chemin du schéma, relatif au fichier de suivi." },
+    "$schema": { "type": "string", "description": "URL publique de ce schéma (son $id)." },
     "format": { "const": 1, "description": "Version de ce format." },
     "commande": { "enum": ["build", "improve", "release", "review", "ideate"] },
     "arguments": { "type": "string", "description": "Arguments de la commande, tels que donnés." },

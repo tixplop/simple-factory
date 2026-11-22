@@ -16,7 +16,7 @@ Ou, sur une version plus ancienne de Claude Code :
 En local, pour développer le plugin :
 ```bash
 git clone git@github.com:tixplop/simple-factory.git
-claude --plugin-dir ./simple-factory
+claude --plugin-dir ./simple-factory/plugin
 ```
 Vérification : `claude plugin validate ./simple-factory`.
 
@@ -48,12 +48,12 @@ Boucle, tâche par tâche : developer → contrôles par script (`verifier-tache
 
 Mémoire (`project/factory/`) : `spec.md` (REQ et critères d'acceptation), `plan.md` (commandes, tâches, `Bump à livrer:` tant qu'une évolution n'est pas livrée), `last-test.log` (dernier test de tâche, non versionné), `full-test.log` (dernière suite complète, avec son commit et sa durée, non versionné), `decisions.md` (stack et décisions structurantes), `design.md` (design UX/UI, si interface), `design-system.md` (tokens, composants et règles d'usage sur lesquels l'application s'appuie : nouveau produit à interface graphique ou TUI), `maquettes/` (pages HTML et captures PNG des maquettes et du design system, avec le MCP Playwright), `design-proposal.md` (dernière proposition de design soumise à ton approbation en évolution : parcours d'exemple, maquettes avant/après, changements du design system). Ces fichiers décrivent l'état actuel : les tâches faites ou bloquées partent dans `plan-archive.md` au début de chaque évolution, et le texte remplacé d'une REQ ou d'une vue dans `spec-archive.md` et `design-archive.md` ; les anciennes versions de maquettes dans `maquettes/archive/`. Les agents ne lisent pas les archives. L'historique, c'est aussi `git log` et les tags de `<slug-projet>/`.
 
-Suivi (`project/factory/suivi.json`, schéma `suivi.schema.json` à côté) : l'état de la commande en cours (`build`, `improve`, `release`, `review`, `ideate`), à lire par toi ou par un outil. Étapes avec leur statut (`à-faire`, `en-cours`, `fait`, `ignorée`, `bloquée`, `échec`), leur détail et leur progression (en tâches pour la boucle), progression globale pondérée, `en-attente` quand une question t'attend, dernier relevé de la surveillance, messages datés `info`, `alerte` et `erreur` avec leur source. Mis à jour à chaque étape par l'orchestrateur, et par les scripts eux-mêmes à chaque commit, correction, blocage, suite, livraison, alerte ou erreur. Une nouvelle commande range le suivi précédent dans `suivi-precedent.json` ; la même commande, interrompue puis relancée, reprend le sien.
+Suivi (`project/factory/suivis/suivi.json`, schéma public [`schemas/suivi.schema.json`](schemas/suivi.schema.json), référencé par son URL dans `$schema`) : l'état de la commande en cours (`build`, `improve`, `release`, `review`, `ideate`), à lire par toi ou par un outil. Étapes avec leur statut (`à-faire`, `en-cours`, `fait`, `ignorée`, `bloquée`, `échec`), leur détail et leur progression (en tâches pour la boucle), progression globale pondérée, `en-attente` quand une question t'attend, dernier relevé de la surveillance, messages datés `info`, `alerte` et `erreur` avec leur source. Mis à jour à chaque étape par l'orchestrateur, et par les scripts eux-mêmes à chaque commit, correction, blocage, suite, livraison, alerte ou erreur. Une nouvelle commande range le suivi précédent dans `suivis/suivi-precedent.json` ; la même commande, interrompue puis relancée, reprend le sien.
 
 Carte du code (`<slug-projet>/CARTE.md`, versionnée avec le code) : une ligne par fichier ou dossier (rôle, points d'entrée) et une par fonctionnalité (REQ → fichiers), 150 lignes au plus. Les agents la lisent avant de chercher dans le code, au lieu de refaire ce repérage à chaque tâche. Le développeur la met à jour dans le diff de sa tâche ; le relecteur le vérifie sur ce seul diff. Un produit plus ancien qui n'en a pas reçoit, à sa prochaine évolution, une tâche qui l'écrit.
 
 ## Scripts
-Le mécanique est dans `scripts/` (bash, git, coreutils ; Node seulement pour le rendu des maquettes), pas dans la prose : les agents ne gardent que le jugement. Les skills les trouvent à `<dossier du skill>/../../scripts` et passent ce chemin aux agents par une ligne `Outils:` du prompt. Ils se lancent depuis la racine du projet et répondent en lignes courtes `CLÉ: valeur`.
+Le mécanique est dans `plugin/scripts/` (bash, git, coreutils ; Node seulement pour le rendu des maquettes), pas dans la prose : les agents ne gardent que le jugement. Les skills les trouvent à `<dossier du skill>/../../scripts` et passent ce chemin aux agents par une ligne `Outils:` du prompt. Ils se lancent depuis la racine du projet et répondent en lignes courtes `CLÉ: valeur`.
 
 | Script | Rôle |
 |---|---|
@@ -68,9 +68,14 @@ Le mécanique est dans `scripts/` (bash, git, coreutils ; Node seulement pour le
 | `release.sh`, `perimetre-review.sh` | livraison (version, tag, push sans forcer) ; périmètre, version et slug d'une revue |
 | `rendre-maquette.sh`, `contrastes.sh` | maquette HTML → PNG avec Playwright (repli : MCP) ; ratios de contraste WCAG |
 | `surveillance.sh` | surveillance d'un agent (outil Monitor) ; relevés et alertes aussi dans le suivi |
-| `suivi.sh`, `suivi.schema.json` | seule écriture de `suivi.json` (étapes, progression, messages), sous verrou ; sans argument, un résumé |
+| `suivi.sh` | seule écriture de `suivis/suivi.json` (étapes, progression, messages), sous verrou ; sans argument, un résumé |
 
 Tests : `bash tests/run.sh [motif]` (faux projet dans un dossier temporaire).
+
+## Dépôt
+- `plugin/` : le plugin, seul dossier déployé (`source` du marketplace) : manifeste, `agents/`, `skills/`, `scripts/`.
+- `schemas/` : schémas JSON publics des fichiers que produit la factory, un seul par format, pour les outils tiers ; non déployés. Chaque fichier produit les cite par leur URL (`$schema`), égale à leur `$id` : `https://raw.githubusercontent.com/tixplop/simple-factory/master/schemas/<nom>.schema.json`.
+- `tests/` : tests des scripts ; non déployés.
 
 ## Version
 Une seule source : le tag `vX.Y.Z` du dépôt produit. La version à livrer = dernier tag + `Bump à livrer:` (le plus fort des évolutions non livrées ; sans lui, déduit des commits). `version.sh aligner` l'écrit dans les manifestes à la fin du build (`0.1.0`) et de chaque `improve`, puis la suite complète tourne dessus ; `release.sh` vérifie que manifestes et tag concordent avant de taguer (sinon il aligne et demande la suite). Aucune tâche n'écrit de version : un script le refuse. Un produit dont les manifestes avaient pris de l'avance sur les tags repart de la plus grande des deux versions : rien ne recule (`pubspec.yaml` en 1.14.0 au tag v0.15.0 → v1.14.1 au prochain patch).
@@ -78,7 +83,7 @@ Une seule source : le tag `vX.Y.Z` du dépôt produit. La version à livrer = de
 ## Règles communes
 - **Simplicité** : la solution la plus simple qui colle à la demande. La sur-ingénierie est un défaut relevé par le reviewer.
 - **Français** : messages de la factory et textes des interfaces produites en français simple et direct, sauf si la spec impose une autre langue. En évolution, seuls les textes ajoutés ou modifiés changent.
-- **Surveillance** : pendant `build`, `improve`, `review` et la correction d'une suite rouge dans `release`, l'orchestrateur reçoit toutes les 5 min l'état de l'agent en cours (`scripts/surveillance.sh`, outil Monitor) et te le résume en une ligne. Le script lit le journal de l'agent et les fichiers modifiés. Il alerte aussitôt si l'agent reste 15 min sans rien faire (journal muet, aucun fichier modifié, aucune commande limitée en cours) ou s'il répète 6 fois de suite le même appel. Les agents de construction ont un budget de tours (`maxTurns`), et install, test et lint ont une limite de temps. Un agent bloqué est relancé une fois, puis sa tâche passe `bloquée`, son travail gardé dans `project/factory/bloquees/T-nnn.patch` (architect, ux-designer ou release-reviewer : la factory s'arrête et te prévient). Le developer s'arrête de lui-même après 3 tentatives sans progrès.
+- **Surveillance** : pendant `build`, `improve`, `review` et la correction d'une suite rouge dans `release`, l'orchestrateur reçoit toutes les 5 min l'état de l'agent en cours (`plugin/scripts/surveillance.sh`, outil Monitor) et te le résume en une ligne. Le script lit le journal de l'agent et les fichiers modifiés. Il alerte aussitôt si l'agent reste 15 min sans rien faire (journal muet, aucun fichier modifié, aucune commande limitée en cours) ou s'il répète 6 fois de suite le même appel. Les agents de construction ont un budget de tours (`maxTurns`), et install, test et lint ont une limite de temps. Un agent bloqué est relancé une fois, puis sa tâche passe `bloquée`, son travail gardé dans `project/factory/bloquees/T-nnn.patch` (architect, ux-designer ou release-reviewer : la factory s'arrête et te prévient). Le developer s'arrête de lui-même après 3 tentatives sans progrès.
 - **Tests** : chaque AC se teste au niveau le plus bas qui le prouve ; le navigateur est réservé à ce qui l'exige. Chaque test est isolé (port, dossier, base), et la moitié des cœurs tourne à la fois. Budget de la suite complète : 5 min (allègement au-delà de 5 min 30, vers 4 min). Chaque tâche prévoit le niveau de test de chaque AC (ligne `Tests:`), et les AC d'un même parcours e2e se prouvent dans un seul test. Les agents ne sondent pas une commande longue : ils attendent sa notification.
 - **Données de test** : les tests écrivent dans `<slug-projet>/.test-data/`, vidé à chaque lancement et ignoré par git. Limite : 3 Go (`Limite données de test:` dans `plan.md`). Au-delà, estimé à l'avance ou mesuré toutes les 30 s, l'agent est arrêté et tu choisis : réduire le jeu ou autoriser plus. Ton choix est noté dans `decisions.md`.
 

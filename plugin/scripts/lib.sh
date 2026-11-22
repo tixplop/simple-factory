@@ -8,10 +8,10 @@ ARBRE_VIDE=4b825dc642cb6eb9a060e54bf8d69288fbee4904 # arbre git vide : base du d
 
 erreur() { echo "ERREUR: $*" >&2; suivi message erreur "$*"; exit 2; }
 
-# suivi <action> … : consigne dans project/factory/suivi.json (suivi.sh), seulement si une commande y est
+# suivi <action> … : consigne dans project/factory/suivis/suivi.json (suivi.sh), seulement si une commande y est
 # suivie ; silencieux, ne fait jamais échouer le script appelant. Source : le nom du script appelant.
 suivi() {
-  [ -z "${SUIVI_INTERNE:-}" ] && [ -f "$F/suivi.json" ] || return 0
+  [ -z "${SUIVI_INTERNE:-}" ] && [ -f "$F/suivis/suivi.json" ] || return 0
   SUIVI_SOURCE=${SUIVI_SOURCE:-$(basename "$0" .sh)} bash "$(dirname "${BASH_SOURCE[0]}")/suivi.sh" "$@" >/dev/null 2>&1
   return 0
 }

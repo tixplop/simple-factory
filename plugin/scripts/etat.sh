@@ -51,7 +51,7 @@ if [ -f "$PLAN" ]; then
   echo "PROCHAINE: ${p:-aucune}"
 fi
 
-[ -f $F/suivi.json ] && bash "$D/suivi.sh" | head -1
+[ -f $F/suivis/suivi.json ] && bash "$D/suivi.sh" | head -1
 
 # Phase, du point de vue de factory:build
 if [ "$nspecs" = 0 ] && [ ! -f "$SPEC" ]; then ph=specs-absentes

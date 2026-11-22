@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Suivi de la commande en cours dans project/factory/suivi.json (schéma : suivi.schema.json, copié à côté).
+# Suivi de la commande en cours dans project/factory/suivis/suivi.json. Schéma public, unique, hors plugin :
+# schemas/suivi.schema.json du dépôt du plugin, référencé par son URL ($schema).
 # Seul ce script l'écrit, sous verrou, à chaque étape ou changement d'état ; les autres scripts y consignent
 # eux-mêmes leurs messages (fonction suivi de lib.sh), seulement si un suivi existe déjà.
 # Usage : suivi.sh début <build|improve|release|review|ideate> [arguments…]   nouveau suivi, ou reprise d'un suivi en cours
@@ -15,7 +16,9 @@
 D=$(cd "$(dirname "$0")" && pwd)
 export SUIVI_INTERNE=1 # pas de boucle : erreur() de lib.sh n'appelle pas suivi.sh depuis suivi.sh
 . "$D/lib.sh"
-J=$F/suivi.json
+G=$F/suivis
+J=$G/suivi.json
+SCHEMA=https://raw.githubusercontent.com/tixplop/simple-factory/master/schemas/suivi.schema.json
 
 # Étapes de chaque commande : id|poids|titre (le poids pèse dans la progression globale).
 etapes_de() {
@@ -34,11 +37,11 @@ etapes_de() {
 
 champ() { sed -n "s/^  \"$1\": \"\(.*\)\",\$/\1/p" "$J" 2>/dev/null | head -1; }
 
-# Verrou : flock sur project/factory/.suivi.lock (libéré à la sortie, même sur erreur) ; sans flock (macOS),
+# Verrou : flock sur project/factory/suivis/.lock (libéré à la sortie, même sur erreur) ; sans flock (macOS),
 # un dossier verrou, repris s'il est abandonné depuis 5 s.
 verrou() {
-  if command -v flock >/dev/null; then exec 9>"$F/.suivi.lock"; flock -w 10 9; return 0; fi
-  V=$F/.suivi.lock.d n=0
+  if command -v flock >/dev/null; then exec 9>"$G/.lock"; flock -w 10 9; return 0; fi
+  V=$G/.lock.d n=0
   until mkdir "$V" 2>/dev/null; do
     n=$((n + 1)); [ $n -lt 50 ] || { rmdir "$V" 2>/dev/null; n=0; }
     sleep 0.1
@@ -144,7 +147,7 @@ END {
   }
 
   print "{"
-  print "  \"$schema\": \"suivi.schema.json\","
+  print "  \"$schema\": \"" ENVIRON["SCHEMA"] "\","
   print "  \"format\": 1,"
   print "  \"commande\": " s(H["commande"]) ","
   print "  \"arguments\": " s(H["arguments"]) ","
@@ -174,7 +177,7 @@ appliquer() {
   t=$(taches)
   export OP NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ) SRC=${SUIVI_SOURCE:-orchestrateur} PRODUIT=$(produit) \
     PT=$(printf '%s\n' "$t" | grep -c .) PF=$(printf '%s\n' "$t" | awk -F'\t' '$2 == "fait"' | grep -c .) \
-    PB=$(printf '%s\n' "$t" | awk -F'\t' '$2 == "bloquée"' | grep -c .) A1=${A1:-} A2=${A2:-} A3=${A3:-} A4=${A4:-} CATALOGUE=${CATALOGUE:-}
+    PB=$(printf '%s\n' "$t" | awk -F'\t' '$2 == "bloquée"' | grep -c .) A1=${A1:-} A2=${A2:-} A3=${A3:-} A4=${A4:-} CATALOGUE=${CATALOGUE:-} SCHEMA
   src=$J; [ "$OP" = init ] && src=/dev/null
   if [ "$OP" = resume ]; then awk "$AWK" "$src"; return; fi
   awk "$AWK" "$src" >"$J.tmp" || { rm -f "$J.tmp"; exit 2; }
@@ -190,10 +193,9 @@ case "${1:-}" in
   début | debut)
     c=${2:-}; CATALOGUE=$(etapes_de "$c") || erreur "commande inconnue : ${c:-rien} (build, improve, release, review, ideate)"
     shift 2; A1=$c A2="$*"
-    mkdir -p "$F"; verrou
+    mkdir -p "$G"; verrou
     if [ "$(champ commande)" = "$c" ] && statut_dans "$(champ statut)" en-cours en-attente; then OP=reprise
-    else [ -f "$J" ] && mv "$J" "$F/suivi-precedent.json"; OP=init; fi
-    cp "$D/suivi.schema.json" "$F/suivi.schema.json"
+    else [ -f "$J" ] && mv "$J" "$G/suivi-precedent.json"; OP=init; fi
     appliquer ;;
   étape | etape)
     exiger_suivi; A1=${2:-} A2=${3:-} A3=${4:-}

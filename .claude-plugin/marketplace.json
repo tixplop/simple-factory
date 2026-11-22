@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "factory",
-      "source": "./",
+      "source": "./plugin",
       "description": "Software factory minimale : des spécifications en entrée, un produit testé et versionné en sortie, amélioré ensuite par de simples propositions.",
       "author": {
         "name": "spela"
