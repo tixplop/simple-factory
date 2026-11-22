@@ -331,7 +331,11 @@ if t suivi; then projet sj
   lancer "$X/suivi.sh" étape specifier en-cours; verifier "pas de suivi : code 2" '[ $code = 2 ]'
   lancer "$X/suivi.sh" début build 'specs "a" \ b'
   verifier "début : dans suivis/, schéma référencé par son URL, pas copié, étapes de build, valide" '[ $code = 0 ] && [ -z "$(find project -name "*.schema.json")" ] && grep -q "^  \"\$schema\": \"$(sed -n "s/^  \"\$id\": \"\(.*\)\",$/\1/p" "$R/schemas/suivi.schema.json")\"," project/factory/suivis/suivi.json && [ "$(champ commande)" = build ] && [ "$(champ produit)" = demo ] && [ "$(grep -c "^    {\"id\"" project/factory/suivis/suivi.json)" = 7 ] && valide'
+  verifier "début : page de statut à la racine du projet, suivi.js = suivi.json" 'echo "$sortie" | grep -qx "PAGE: $PWD/statut.html" && cmp -s statut.html "$X/statut.html" && [ "$(sed "1s/^suiviRecu(//;\$s/);\$//" project/factory/suivis/suivi.js)" = "$(cat project/factory/suivis/suivi.json)" ]'
   "$X/suivi.sh" étape specifier en-cours 'architect · "x"	y' >/dev/null
+  verifier "chaque écriture met suivi.js à jour" 'grep -q "architect · " project/factory/suivis/suivi.js'
+  echo vieux >statut.html; "$X/suivi.sh" message info "page" >/dev/null
+  verifier "page de statut remplacée si elle diffère du plugin" 'cmp -s statut.html "$X/statut.html"'
   "$X/suivi.sh" étape specifier fait >/dev/null
   verifier "étape faite, détail échappé" 'etape specifier | grep -q "\"statut\": \"fait\", \"progression\": 100" && etape specifier | grep -qF "architect · \\\"x\\\" y" && [ "$(champ progression)" = 15 ] && valide'
   "$X/suivi.sh" étape design ignorée >/dev/null

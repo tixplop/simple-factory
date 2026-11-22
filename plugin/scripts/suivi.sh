@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Suivi de la commande en cours dans project/factory/suivis/suivi.json. Schéma public, unique, hors plugin :
 # schemas/suivi.schema.json du dépôt du plugin, référencé par son URL ($schema).
+# À chaque écriture : suivis/suivi.js (le même JSON, pour la page ouverte depuis le disque, où fetch est interdit)
+# et la page de statut statut.html à la racine du projet (copie de statut.html du plugin), qui le relit en direct.
 # Seul ce script l'écrit, sous verrou, à chaque étape ou changement d'état ; les autres scripts y consignent
 # eux-mêmes leurs messages (fonction suivi de lib.sh), seulement si un suivi existe déjà.
 # Usage : suivi.sh début <build|improve|release|review|ideate> [arguments…]   nouveau suivi, ou reprise d'un suivi en cours
@@ -18,6 +20,7 @@ export SUIVI_INTERNE=1 # pas de boucle : erreur() de lib.sh n'appelle pas suivi.
 . "$D/lib.sh"
 G=$F/suivis
 J=$G/suivi.json
+PAGE=statut.html
 SCHEMA=https://raw.githubusercontent.com/tixplop/simple-factory/master/schemas/suivi.schema.json
 
 # Étapes de chaque commande : id|poids|titre (le poids pèse dans la progression globale).
@@ -182,6 +185,8 @@ appliquer() {
   if [ "$OP" = resume ]; then awk "$AWK" "$src"; return; fi
   awk "$AWK" "$src" >"$J.tmp" || { rm -f "$J.tmp"; exit 2; }
   mv "$J.tmp" "$J"
+  { printf 'suiviRecu('; cat "$J"; printf ');\n'; } >"$G/suivi.js.tmp" && mv "$G/suivi.js.tmp" "$G/suivi.js"
+  cmp -s "$D/statut.html" "$PAGE" || cp "$D/statut.html" "$PAGE"
 }
 
 statut_dans() { v=$1; shift; for x in "$@"; do [ "$v" = "$x" ] && return 0; done; return 1; }
@@ -220,4 +225,5 @@ case "${1:-}" in
 esac
 r=$?
 [ $r = 0 ] && [ -f "$J" ] && echo "SUIVI: $(champ statut) · $(sed -n 's/^  "progression": \([0-9]*\),$/\1/p' "$J") %"
+[ $r = 0 ] && [ -n "${c:-}" ] && echo "PAGE: $PWD/$PAGE"
 exit $r

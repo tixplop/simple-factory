@@ -36,7 +36,7 @@ Arrête-la (TaskStop) avant toute question à l'humain et dès que l'agent a fin
 
 ## Suivi
 `project/factory/suivis/suivi.json` donne à l'humain, à tout moment, les étapes de la commande, la progression de chacune et la progression globale, et les messages, alertes et erreurs. Seul `bash <scripts>/suivi.sh` l'écrit : ne l'écris ni ne le lis toi-même. Les scripts y consignent seuls ce qu'ils font (commits, corrections, blocages, suites, livraison, erreurs) et la surveillance ses relevés et ses alertes. Toi, tu signales chaque changement d'étape ou d'état :
-- `suivi.sh début build $ARGUMENTS` après l'étape 0, quand la construction continue (une construction interrompue reprend son suivi) ;
+- `suivi.sh début build $ARGUMENTS` après l'étape 0, quand la construction continue (une construction interrompue reprend son suivi) ; donne aussitôt à l'humain, en une ligne, le chemin de la page de statut que renvoie sa ligne `PAGE:` (à ouvrir dans un navigateur, elle suit le suivi en direct) ;
 - `suivi.sh étape <id> en-cours "<agent · cible>"` à l'ouverture d'une étape et à chaque agent lancé ; en la quittant, `fait`, `ignorée` (rien à y faire), `bloquée` ou `échec`, avec la cause. Étapes : `specifier` (1), `stack` (2), `design` (3, ux-designer), `plan` (3, architect et contrôle du plan), `boucle` (4 ; son avancement en tâches se calcule seul), `suite` (5, avec l'allègement), `livraison` (5, version et tag) ;
 - `suivi.sh attente "<sujet>"` juste avant chaque question à l'humain ; l'étape suivante remet le suivi en cours ;
 - `suivi.sh message <info|alerte|erreur> "<texte>"` pour ce que tu signales à l'humain sans qu'un script l'ait écrit : agent relancé ou arrêté, Playwright indisponible, défauts du plan restants, données de test arbitrées ;

@@ -50,6 +50,8 @@ Mémoire (`project/factory/`) : `spec.md` (REQ et critères d'acceptation), `pla
 
 Suivi (`project/factory/suivis/suivi.json`, schéma public [`schemas/suivi.schema.json`](schemas/suivi.schema.json), référencé par son URL dans `$schema`) : l'état de la commande en cours (`build`, `improve`, `release`, `review`, `ideate`), à lire par toi ou par un outil. Étapes avec leur statut (`à-faire`, `en-cours`, `fait`, `ignorée`, `bloquée`, `échec`), leur détail et leur progression (en tâches pour la boucle), progression globale pondérée, `en-attente` quand une question t'attend, dernier relevé de la surveillance, messages datés `info`, `alerte` et `erreur` avec leur source. Mis à jour à chaque étape par l'orchestrateur, et par les scripts eux-mêmes à chaque commit, correction, blocage, suite, livraison, alerte ou erreur. Une nouvelle commande range le suivi précédent dans `suivis/suivi-precedent.json` ; la même commande, interrompue puis relancée, reprend le sien.
 
+Page de statut (`statut.html`, à la racine du projet, hors du dépôt de code) : à ouvrir dans un navigateur, directement depuis le disque ; elle relit le suivi toutes les 2 s et affiche la progression globale et par étape, la question en attente, le dernier relevé de la surveillance et les messages filtrables par niveau, en thème clair ou sombre. `suivi.sh` la pose (et la remplace si le plugin l'a changée) à chaque écriture, et écrit à côté du JSON `suivis/suivi.js`, le même contenu lisible par la page sur `file://` où un navigateur interdit `fetch` ; servie en http, elle lit `suivi.json`. L'orchestrateur te donne son chemin au début de chaque commande.
+
 Carte du code (`<slug-projet>/CARTE.md`, versionnée avec le code) : une ligne par fichier ou dossier (rôle, points d'entrée) et une par fonctionnalité (REQ → fichiers), 150 lignes au plus. Les agents la lisent avant de chercher dans le code, au lieu de refaire ce repérage à chaque tâche. Le développeur la met à jour dans le diff de sa tâche ; le relecteur le vérifie sur ce seul diff. Un produit plus ancien qui n'en a pas reçoit, à sa prochaine évolution, une tâche qui l'écrit.
 
 ## Scripts
@@ -68,7 +70,7 @@ Le mécanique est dans `plugin/scripts/` (bash, git, coreutils ; Node seulement 
 | `release.sh`, `perimetre-review.sh` | livraison (version, tag, push sans forcer) ; périmètre, version et slug d'une revue |
 | `rendre-maquette.sh`, `contrastes.sh` | maquette HTML → PNG avec Playwright (repli : MCP) ; ratios de contraste WCAG |
 | `surveillance.sh` | surveillance d'un agent (outil Monitor) ; relevés et alertes aussi dans le suivi |
-| `suivi.sh` | seule écriture de `suivis/suivi.json` (étapes, progression, messages), sous verrou ; sans argument, un résumé |
+| `suivi.sh`, `statut.html` | seule écriture de `suivis/suivi.json` (étapes, progression, messages), sous verrou, et de la page de statut ; sans argument, un résumé |
 
 Tests : `bash tests/run.sh [motif]` (faux projet dans un dossier temporaire).
 

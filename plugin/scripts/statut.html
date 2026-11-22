@@ -1,0 +1,189 @@
+<!doctype html>
+<!-- Page de statut de la factory, copiée à la racine du projet par suivi.sh (ne pas modifier : elle est
+     remplacée à chaque écriture du suivi). Lit project/factory/suivis/suivi.json toutes les 2 s : par fetch
+     quand la page est servie en http, sinon (ouverte depuis le disque) par suivi.js, son double écrit par
+     suivi.sh, car un navigateur interdit fetch sur file://. Aucune dépendance. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Statut de la factory</title>
+<style>
+:root {
+  --fond: #f6f7f9; --carte: #ffffff; --texte: #1b1f24; --doux: #5b6573; --trait: #e2e5ea; --piste: #e9ecf0;
+  --accent: #2f6fdb; --ok: #1f8a4c; --alerte: #b26a00; --erreur: #c62f2f; --neutre: #8a94a3;
+  --fond-alerte: #fff5e0; --fond-erreur: #fdecec; --fond-attente: #eaf1ff;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --fond: #111418; --carte: #1a1e24; --texte: #e6e9ee; --doux: #9aa4b2; --trait: #2a3038; --piste: #262b33;
+    --accent: #6d9cff; --ok: #4cc37f; --alerte: #f0a530; --erreur: #ff6b6b; --neutre: #7d8796;
+    --fond-alerte: #2e2410; --fond-erreur: #331a1a; --fond-attente: #17233a;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 920px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 22px; margin: 0; }
+h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .04em; color: var(--doux); margin: 28px 0 10px; }
+.carte { background: var(--carte); border: 1px solid var(--trait); border-radius: 10px; padding: 16px; }
+.entete { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.args { color: var(--doux); margin: 4px 0 0; word-break: break-word; }
+.pastille { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; color: #fff; background: var(--neutre); }
+.pastille.en-cours { background: var(--accent); } .pastille.en-attente { background: var(--alerte); }
+.pastille.terminé { background: var(--ok); } .pastille.échec { background: var(--erreur); }
+.global { display: flex; align-items: baseline; gap: 12px; margin-top: 16px; }
+.pct { font-size: 40px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.barre { height: 8px; background: var(--piste); border-radius: 999px; overflow: hidden; }
+.barre > div { height: 100%; background: var(--accent); border-radius: 999px; transition: width .4s; }
+.barre.grande { height: 12px; margin-top: 6px; }
+.barre.ok > div { background: var(--ok); } .barre.ko > div { background: var(--erreur); } .barre.bloque > div { background: var(--alerte); }
+.infos { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 16px; margin-top: 14px; font-size: 14px; }
+.infos dt { color: var(--doux); font-size: 12px; } .infos dd { margin: 0; font-variant-numeric: tabular-nums; }
+.bandeau { margin-top: 14px; padding: 10px 12px; border-radius: 8px; background: var(--fond-attente); border-left: 4px solid var(--accent); }
+.bandeau.alerte { background: var(--fond-alerte); border-color: var(--alerte); }
+.etapes { list-style: none; margin: 0; padding: 4px 16px; }
+.etape { display: grid; grid-template-columns: 28px 1fr auto; gap: 4px 10px; padding: 12px 0; border-top: 1px solid var(--trait); align-items: center; }
+.etape:first-child { border-top: 0; }
+.etape .icone { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; color: #fff; background: var(--piste); }
+.etape.fait .icone { background: var(--ok); } .etape.en-cours .icone { background: var(--accent); }
+.etape.bloquée .icone { background: var(--alerte); } .etape.échec .icone { background: var(--erreur); }
+.etape.ignorée { opacity: .55; } .etape.ignorée .titre { text-decoration: line-through; }
+.etape.en-cours .icone { animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 25%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .etape.en-cours .icone { animation: none; } .barre > div { transition: none; } }
+.titre { font-weight: 600; } .detail { color: var(--doux); font-size: 13px; word-break: break-word; }
+.droite { text-align: right; font-size: 13px; color: var(--doux); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.etape .barre { grid-column: 2 / 4; }
+.filtres { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.filtres button { font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--trait); background: var(--carte); color: var(--texte); cursor: pointer; }
+.filtres button[aria-pressed="true"] { background: var(--texte); color: var(--carte); border-color: var(--texte); }
+.messages { list-style: none; margin: 0; padding: 0; }
+.msg { padding: 8px 10px; border-left: 3px solid var(--trait); margin-bottom: 6px; border-radius: 0 6px 6px 0; }
+.msg.alerte { border-color: var(--alerte); background: var(--fond-alerte); }
+.msg.erreur { border-color: var(--erreur); background: var(--fond-erreur); }
+.msg .meta { font-size: 12px; color: var(--doux); font-variant-numeric: tabular-nums; }
+.msg .texte { word-break: break-word; }
+.vide { color: var(--doux); }
+footer { margin-top: 28px; font-size: 13px; color: var(--doux); display: flex; align-items: center; gap: 8px; }
+.point { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.point.perdu { background: var(--erreur); }
+</style>
+</head>
+<body>
+<main>
+  <div id="contenu"><p class="vide">Lecture du suivi…</p></div>
+  <footer><span class="point" id="point"></span><span id="liaison">En attente du suivi</span></footer>
+</main>
+<script>
+(function () {
+  var CHEMIN = "project/factory/suivis/suivi";
+  var PERIODE = 2000;
+  var suivi = null, luLe = 0, filtre = "tout", empreinte = "";
+  var enHttp = /^https?:$/.test(location.protocol);
+
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  function date(s) { return s ? new Date(s) : null; }
+  function heure(d) { return d ? d.toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—"; }
+  function duree(ms) {
+    if (ms == null || ms < 0) return "—";
+    var s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+    return h ? h + " h " + String(m).padStart(2, "0") + " min" : m ? m + " min " + String(s % 60).padStart(2, "0") + " s" : s + " s";
+  }
+  function ilya(d) { return d ? "il y a " + duree(Date.now() - d) : "—"; }
+  var LIBELLE = { "en-cours": "En cours", "en-attente": "En attente de ta réponse", "terminé": "Terminé", "échec": "Échec", "arrêté": "Arrêté" };
+  var ICONE = { "fait": "✓", "en-cours": "•", "bloquée": "!", "échec": "✕", "ignorée": "–", "à-faire": "" };
+
+  function recu(data) {
+    luLe = Date.now();
+    var e = JSON.stringify(data);
+    if (e !== empreinte) { empreinte = e; suivi = data; }
+    afficher();
+  }
+  window.suiviRecu = recu;
+
+  function lire() {
+    if (enHttp) {
+      fetch(CHEMIN + ".json?t=" + Date.now(), { cache: "no-store" })
+        .then(function (r) { if (!r.ok) throw r; return r.json(); }).then(recu).catch(function () { afficher(); });
+      return;
+    }
+    var ancien = document.getElementById("source-suivi"); if (ancien) ancien.remove();
+    var s = document.createElement("script");
+    s.id = "source-suivi"; s.src = CHEMIN + ".js?t=" + Date.now();
+    s.onerror = function () { afficher(); };
+    document.body.appendChild(s);
+  }
+
+  function afficher() {
+    var point = document.getElementById("point"), liaison = document.getElementById("liaison");
+    var perdu = !luLe || Date.now() - luLe > PERIODE * 3;
+    point.className = "point" + (perdu ? " perdu" : "");
+    liaison.textContent = !luLe ? "Aucun suivi trouvé (" + CHEMIN + ".json) : il apparaîtra au lancement d'une commande de la factory."
+      : perdu ? "Suivi illisible depuis " + duree(Date.now() - luLe) + " : dernier état connu affiché."
+      : "En direct · relu toutes les " + PERIODE / 1000 + " s";
+    if (!suivi) return;
+    var S = suivi, c = document.getElementById("contenu"), maj = date(S.mise_a_jour);
+    document.title = (S.statut === "en-attente" ? "⏸ " : "") + S.progression + " % · " + S.commande + (S.produit ? " · " + S.produit : "") + " — Statut";
+    c.replaceChildren();
+
+    var carte = el("section", "carte"), ent = el("div", "entete");
+    ent.appendChild(el("h1", null, "factory:" + S.commande + (S.produit ? " · " + S.produit : "")));
+    ent.appendChild(el("span", "pastille " + S.statut, LIBELLE[S.statut] || S.statut));
+    carte.appendChild(ent);
+    if (S.arguments) carte.appendChild(el("p", "args", S.arguments));
+    var g = el("div", "global"), courante = (S.etapes || []).filter(function (x) { return x.id === S.etape_courante; })[0];
+    g.appendChild(el("span", "pct", S.progression + " %"));
+    g.appendChild(el("span", "detail", courante && !/terminé|échec|arrêté/.test(S.statut) ? "Étape : " + courante.titre : ""));
+    carte.appendChild(g);
+    carte.appendChild(barre(S.progression, "grande" + (S.statut === "terminé" ? " ok" : S.statut === "échec" ? " ko" : "")));
+    var dl = el("dl", "infos"), fin = date(S.fin), deb = date(S.debut);
+    [["Début", heure(deb)], [fin ? "Fin" : "Durée", fin ? heure(fin) : duree(Date.now() - deb)], fin ? ["Durée", duree(fin - deb)] : null,
+     ["Dernière mise à jour", ilya(maj)], ["Messages", S.compteurs.info + " info · " + S.compteurs.alerte + " alertes · " + S.compteurs.erreur + " erreurs"]]
+      .forEach(function (p) { if (!p) return; var d = el("div"); d.appendChild(el("dt", null, p[0])); d.appendChild(el("dd", null, p[1])); dl.appendChild(d); });
+    carte.appendChild(dl);
+    if (S.statut === "en-attente") {
+      var q = (S.messages || []).filter(function (m) { return /^En attente de ta réponse/.test(m.texte); }).pop();
+      carte.appendChild(el("div", "bandeau alerte", "Une question t'attend dans Claude Code" + (q ? " : " + q.texte.replace(/^En attente de ta réponse : /, "") : ".")));
+    }
+    if (S.activite && !fin) carte.appendChild(el("div", "bandeau", "Surveillance (" + ilya(date(S.activite.date)) + ") : " + S.activite.texte));
+    c.appendChild(carte);
+
+    c.appendChild(el("h2", null, "Étapes"));
+    var ol = el("ol", "etapes carte");
+    (S.etapes || []).forEach(function (x) {
+      var li = el("li", "etape " + x.statut);
+      li.appendChild(el("span", "icone", ICONE[x.statut] || ""));
+      var m = el("div"); m.appendChild(el("div", "titre", x.titre)); if (x.detail) m.appendChild(el("div", "detail", x.detail)); li.appendChild(m);
+      var dx = date(x.debut), fx = date(x.fin);
+      li.appendChild(el("div", "droite", (x.total != null ? x.faits + "/" + x.total + " · " : "") + x.progression + " %" +
+        (dx ? " · " + duree((fx || (x.statut === "en-cours" ? Date.now() : dx)) - dx) : "")));
+      if (x.statut === "en-cours" || x.total) li.appendChild(barre(x.progression, x.statut === "fait" ? "ok" : x.statut === "échec" ? "ko" : x.statut === "bloquée" ? "bloque" : ""));
+      ol.appendChild(li);
+    });
+    c.appendChild(ol);
+
+    c.appendChild(el("h2", null, "Messages"));
+    var f = el("div", "filtres");
+    [["tout", "Tout"], ["info", "Info (" + S.compteurs.info + ")"], ["alerte", "Alertes (" + S.compteurs.alerte + ")"], ["erreur", "Erreurs (" + S.compteurs.erreur + ")"]]
+      .forEach(function (p) { var b = el("button", null, p[1]); b.type = "button"; b.setAttribute("aria-pressed", filtre === p[0]); b.onclick = function () { filtre = p[0]; afficher(); }; f.appendChild(b); });
+    c.appendChild(f);
+    var ul = el("ul", "messages"), ms = (S.messages || []).filter(function (m) { return filtre === "tout" || m.niveau === filtre; }).slice().reverse();
+    if (!ms.length) ul.appendChild(el("li", "vide", "Aucun message."));
+    ms.slice(0, 300).forEach(function (m) {
+      var li = el("li", "msg " + m.niveau);
+      li.appendChild(el("div", "meta", heure(date(m.date)) + " · " + m.source + (m.etape ? " · " + m.etape : "")));
+      li.appendChild(el("div", "texte", m.texte));
+      ul.appendChild(li);
+    });
+    c.appendChild(ul);
+  }
+  function barre(p, cls) { var b = el("div", "barre " + (cls || "")), i = el("div"); i.style.width = Math.max(0, Math.min(100, p)) + "%"; b.appendChild(i); return b; }
+
+  lire(); setInterval(lire, PERIODE);
+})();
+</script>
+</body>
+</html>
