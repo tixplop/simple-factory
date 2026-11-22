@@ -1,0 +1,17 @@
+{
+  "name": "factory",
+  "displayName": "Simple Factory",
+  "version": "0.20.0",
+  "description": "Software factory minimale : des spécifications en entrée, un produit testé et versionné en sortie, amélioré ensuite par de simples propositions. Cinq agents : architecte, designer UX/UI (produits avec interface), développeur, relecteur, revue de projet à la demande ; un atelier pour poser la spec ; la livraison (tag, push) à la demande.",
+  "author": {
+    "name": "spela"
+  },
+  "license": "UNLICENSED",
+  "keywords": [
+    "simple-factory",
+    "software-factory",
+    "agents",
+    "tdd",
+    "autonomous"
+  ]
+}
