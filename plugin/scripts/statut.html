@@ -89,6 +89,24 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .04em; color: v
 .marque { font-weight: 700; text-align: center; } .fait .marque { color: var(--ok); } .bloquée .marque { color: var(--alerte); } .en-cours .marque { color: var(--accent); } .à-faire .marque { color: var(--neutre); }
 details.faites { margin-top: 10px; } details.faites summary { cursor: pointer; color: var(--doux); font-size: 14px; padding: 4px 0; }
 @media (max-width: 520px) { .liste-taches li { grid-template-columns: 18px 52px 1fr; } .liste-taches li .droite { grid-column: 3; text-align: left; } }
+.tableau { overflow-x: auto; padding: 4px 16px; }
+table.couts { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+table.couts th, table.couts td { padding: 7px 8px; text-align: right; border-top: 1px solid var(--trait); white-space: nowrap; }
+table.couts th { color: var(--doux); font-weight: 600; border-top: 0; }
+table.couts th:first-child, table.couts td:first-child { text-align: left; white-space: normal; min-width: 140px; padding-left: 0; }
+table.couts td:last-child, table.couts th:last-child { padding-right: 0; }
+table.couts tr.total td { font-weight: 700; border-top: 2px solid var(--trait); }
+table.couts tr.en-cours td:first-child { color: var(--accent); font-weight: 600; }
+.part { display: inline-block; height: 6px; border-radius: 999px; background: var(--accent); vertical-align: middle; margin-right: 6px; opacity: .7; }
+.note { font-size: 12px; color: var(--doux); margin: 8px 0 0; }
+.cout-fort { font-weight: 600; color: var(--texte); }
+table.couts tr.section th { text-align: left; padding: 14px 0 4px; color: var(--doux); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; border-top: 0; }
+table.couts .court { display: none; }
+@media (max-width: 600px) {
+  table.couts .detail { display: none; } table.couts .court { display: table-cell; }
+  table.couts th:first-child, table.couts td:first-child { min-width: 0; }
+  .etape { grid-template-columns: 28px 1fr; } .etape .droite { grid-column: 2; text-align: left; white-space: normal; } .etape .barre { grid-column: 2; }
+}
 .vide { color: var(--doux); }
 footer { margin-top: 28px; font-size: 13px; color: var(--doux); display: flex; align-items: center; gap: 8px; }
 .point { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
@@ -115,6 +133,10 @@ footer { margin-top: 28px; font-size: 13px; color: var(--doux); display: flex; a
     var s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
     return h ? h + " h " + String(m).padStart(2, "0") + " min" : m ? m + " min " + String(s % 60).padStart(2, "0") + " s" : s + " s";
   }
+  function usd(x) { return x == null ? "—" : x > 0 && x < 0.01 ? "< 0,01 $" : x.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " $"; }
+  function tok(n) { return n >= 1e6 ? (n / 1e6).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " M" : n >= 1e3 ? Math.round(n / 1e3) + " k" : String(n || 0); }
+  function tokens(c) { return c ? c.entree + c.cache_ecriture + c.cache_lecture + c.sortie : 0; }
+  function prixDe(c) { return c && c.appels ? usd(c.usd) + (c.sans_tarif ? " +" : "") : ""; }
   function ilya(d) { return d ? "il y a " + duree(Date.now() - d) : "—"; }
   var LIBELLE = { "en-cours": "En cours", "en-attente": "En attente de ta réponse", "terminé": "Terminé", "échec": "Échec", "arrêté": "Arrêté" };
   var ICONE = { "fait": "✓", "en-cours": "•", "bloquée": "!", "échec": "✕", "ignorée": "–", "à-faire": "" };
@@ -164,7 +186,9 @@ footer { margin-top: 28px; font-size: 13px; color: var(--doux); display: flex; a
     carte.appendChild(barre(S.progression, "grande" + (S.statut === "terminé" ? " ok" : S.statut === "échec" ? " ko" : "")));
     var dl = el("dl", "infos"), fin = date(S.fin), deb = date(S.debut);
     [["Début", heure(deb)], [fin ? "Fin" : "Durée", fin ? heure(fin) : duree(Date.now() - deb)], fin ? ["Durée", duree(fin - deb)] : null,
-     ["Dernière mise à jour", ilya(maj)], ["Messages", S.compteurs.info + " info · " + S.compteurs.alerte + " alertes · " + S.compteurs.erreur + " erreurs"]]
+     ["Dernière mise à jour", ilya(maj)], ["Messages", S.compteurs.info + " info · " + S.compteurs.alerte + " alertes · " + S.compteurs.erreur + " erreurs"],
+     S.cout ? ["Coût estimé" + (fin ? "" : " à ce jour"), usd(S.cout.usd) + " · " + tok(tokens(S.cout)) + " tokens"] : null,
+     S.cout && !fin && S.cout.usd > 0 && S.progression >= 10 && S.progression < 100 ? ["Projection à la fin", "≈ " + usd(S.cout.usd * 100 / S.progression)] : null]
       .forEach(function (p) { if (!p) return; var d = el("div"); d.appendChild(el("dt", null, p[0])); d.appendChild(el("dd", null, p[1])); dl.appendChild(d); });
     carte.appendChild(dl);
     if (S.statut === "en-attente") {
@@ -182,7 +206,7 @@ footer { margin-top: 28px; font-size: 13px; color: var(--doux); display: flex; a
       var m = el("div"); m.appendChild(el("div", "titre", x.titre)); if (x.detail) m.appendChild(el("div", "detail", x.detail)); li.appendChild(m);
       var dx = date(x.debut), fx = date(x.fin);
       li.appendChild(el("div", "droite", (x.total != null ? x.faits + "/" + x.total + " · " : "") + x.progression + " %" +
-        (dx ? " · " + duree((fx || (x.statut === "en-cours" ? Date.now() : dx)) - dx) : "")));
+        (dx ? " · " + duree((fx || (x.statut === "en-cours" ? Date.now() : dx)) - dx) : "") + (x.cout && x.cout.appels ? " · " + prixDe(x.cout) : "")));
       if (x.statut === "en-cours" || x.total) li.appendChild(barre(x.progression, x.statut === "fait" ? "ok" : x.statut === "échec" ? "ko" : x.statut === "bloquée" ? "bloque" : ""));
       ol.appendChild(li);
     });
@@ -213,6 +237,20 @@ footer { margin-top: 28px; font-size: 13px; color: var(--doux); display: flex; a
       }
     }
 
+    if (S.cout) {
+      c.appendChild(el("h2", null, "Coûts"));
+      var bloc = el("div", "carte tableau");
+      var lignes = (S.etapes || []).filter(function (x) { return x.cout && x.cout.appels; }).map(function (x) { return [x.titre, x.cout, x.statut]; });
+      var faitesOuCours = (S.taches || []).filter(function (t) { return t.cout && t.cout.appels; });
+      bloc.appendChild(tableCouts([["Étapes", lignes], ["Tâches", faitesOuCours.map(function (t) { return [t.id + " — " + t.titre, t.cout, t.statut]; })]], ["Total de la commande", S.cout]));
+      var hors = S.cout.usd - lignes.reduce(function (a, l) { return a + l[1].usd; }, 0);
+      bloc.appendChild(el("p", "note",
+        "Tokens des appels de la session Claude Code et de ses sous-agents, rattachés à l'étape et à la tâche en cours à leur heure" +
+        (hors >= 0.01 ? " (" + usd(hors) + " hors étapes)" : "") + ". Prix estimés au tarif public de l'API" + (S.tarifs ? " relevé le " + S.tarifs : "") +
+        " ; avec un abonnement, rien n'est facturé à l'appel." + (S.cout.sans_tarif ? " « + » : " + S.cout.sans_tarif + " appels d'un modèle sans tarif, comptés en tokens seulement." : "")));
+      c.appendChild(bloc);
+    }
+
     c.appendChild(el("h2", null, "Messages"));
     var f = el("div", "filtres");
     [["tout", "Tout"], ["info", "Info (" + S.compteurs.info + ")"], ["alerte", "Alertes (" + S.compteurs.alerte + ")"], ["erreur", "Erreurs (" + S.compteurs.erreur + ")"]]
@@ -233,7 +271,7 @@ footer { margin-top: 28px; font-size: 13px; color: var(--doux); display: flex; a
     var carte = el("div", "carte tache-active"), h = el("div", "haut");
     h.appendChild(el("div", "titre", t.id + " — " + t.titre));
     var deb = date(t.debut);
-    h.appendChild(el("div", "droite", t.progression + " %" + (deb ? " · " + duree(Date.now() - deb) : "")));
+    h.appendChild(el("div", "droite", t.progression + " %" + (deb ? " · " + duree(Date.now() - deb) : "") + (t.cout && t.cout.appels ? " · " + prixDe(t.cout) : "")));
     carte.appendChild(h);
     if (t.detail) carte.appendChild(el("div", "detail", t.detail));
     carte.appendChild(barre(t.progression, t.phase === "correction" ? "bloque" : ""));
@@ -262,11 +300,40 @@ footer { margin-top: 28px; font-size: 13px; color: var(--doux); display: flex; a
       li.appendChild(el("span", "marque", MARQUE[t.statut] || ""));
       li.appendChild(el("span", "id", t.id));
       li.appendChild(el("span", "nom", t.titre));
-      li.appendChild(el("span", "droite", t.statut === "bloquée" ? "bloquée" + (t.corrections ? " · " + t.corrections + " corr." : "")
-        : t.statut === "fait" ? (deb && fin ? duree(fin - deb) : "faite") + (t.corrections ? " · " + t.corrections + " corr." : "") : "à faire"));
+      li.appendChild(el("span", "droite", (t.statut === "bloquée" ? "bloquée" + (t.corrections ? " · " + t.corrections + " corr." : "")
+        : t.statut === "fait" ? (deb && fin ? duree(fin - deb) : "faite") + (t.corrections ? " · " + t.corrections + " corr." : "") : "à faire") +
+        (t.cout && t.cout.appels ? " · " + prixDe(t.cout) : "")));
       ul.appendChild(li);
     });
     return ul;
+  }
+  // Un tableau : une section par groupe (étapes, tâches), puis le total. Sur mobile, tokens en un total.
+  function tableCouts(groupes, total) {
+    var t = el("table", "couts"), tr = el("tr"), max = 0;
+    groupes.forEach(function (g) { g[1].forEach(function (l) { max = Math.max(max, l[1].usd); }); });
+    [["", ""], ["Appels", ""], ["Entrée", "detail"], ["Cache écrit", "detail"], ["Cache lu", "detail"], ["Sortie", "detail"], ["Tokens", "court"], ["Prix", ""]]
+      .forEach(function (h) { var th = el("th", h[1], h[0]); th.scope = "col"; tr.appendChild(th); });
+    var thead = el("thead"); thead.appendChild(tr); t.appendChild(thead);
+    var tb = el("tbody");
+    function rangee(nom, c, cls, barreVisible) {
+      var r = el("tr", cls || "");
+      r.appendChild(el("td", null, nom));
+      r.appendChild(el("td", null, String(c.appels)));
+      [c.entree, c.cache_ecriture, c.cache_lecture, c.sortie].forEach(function (v) { r.appendChild(el("td", "detail", tok(v))); });
+      r.appendChild(el("td", "court", tok(tokens(c))));
+      var td = el("td", "cout-fort");
+      if (barreVisible && max > 0) { var b = el("span", "part"); b.style.width = Math.max(2, Math.round(c.usd * 40 / max)) + "px"; b.setAttribute("aria-hidden", "true"); td.appendChild(b); }
+      td.appendChild(document.createTextNode(prixDe(c) || "0,00 $")); r.appendChild(td); tb.appendChild(r);
+    }
+    groupes.forEach(function (g) {
+      if (!g[1].length && g[0] !== groupes[0][0]) return;
+      var sr = el("tr", "section"), th = el("th", null, g[0]); th.colSpan = 8; th.scope = "colgroup"; sr.appendChild(th); tb.appendChild(sr);
+      if (!g[1].length) { var v = el("tr"), td = el("td", "vide", "Aucun appel compté pour l'instant."); td.colSpan = 8; v.appendChild(td); tb.appendChild(v); }
+      g[1].forEach(function (l) { rangee(l[0], l[1], l[2] === "en-cours" ? "en-cours" : "", true); });
+    });
+    rangee(total[0], total[1], "total", false);
+    t.appendChild(tb);
+    return t;
   }
   function barre(p, cls) { var b = el("div", "barre " + (cls || "")), i = el("div"); i.style.width = Math.max(0, Math.min(100, p)) + "%"; b.appendChild(i); return b; }
 

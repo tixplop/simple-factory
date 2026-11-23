@@ -40,6 +40,8 @@
         "erreur": { "type": "integer", "minimum": 0 }
       }
     },
+    "cout": { "$ref": "#/$defs/cout", "description": "Coût de toute la commande, de son début à sa fin (ou à maintenant). Absent des suivis écrits avant son ajout." },
+    "tarifs": { "type": "string", "description": "Date du relevé des tarifs publics de l'API utilisés pour les prix (plugin/scripts/prix.tsv), vide si aucun." },
     "etapes": { "type": "array", "items": { "$ref": "#/$defs/etape" } },
     "taches": {
       "type": "array", "items": { "$ref": "#/$defs/tache" },
@@ -71,7 +73,8 @@
         "total": { "type": ["integer", "null"], "minimum": 0 },
         "detail": { "type": "string", "description": "Qui fait quoi, ou la cause d'un blocage ou d'un échec." },
         "debut": { "$ref": "#/$defs/dateOuNull" },
-        "fin": { "$ref": "#/$defs/dateOuNull" }
+        "fin": { "$ref": "#/$defs/dateOuNull" },
+        "cout": { "$ref": "#/$defs/cout", "description": "Appels faits entre le début et la fin de l'étape, tâches comprises." }
       }
     },
     "tache": {
@@ -93,7 +96,22 @@
         "relances": { "type": "integer", "minimum": 0, "description": "Agents relancés sur la tâche." },
         "detail": { "type": "string", "description": "Détail de la dernière phase (agent, correction n/2)." },
         "debut": { "$ref": "#/$defs/dateOuNull", "description": "Première phase de la tâche." },
-        "fin": { "$ref": "#/$defs/dateOuNull", "description": "Tâche faite ou bloquée." }
+        "fin": { "$ref": "#/$defs/dateOuNull", "description": "Tâche faite ou bloquée." },
+        "cout": { "$ref": "#/$defs/cout", "description": "Appels faits entre la première phase et la fin de la tâche." }
+      }
+    },
+    "cout": {
+      "type": "object", "additionalProperties": false,
+      "required": ["appels", "entree", "cache_ecriture", "cache_lecture", "sortie", "usd", "sans_tarif"],
+      "description": "Usage des appels API de la session Claude Code de la commande et de ses sous-agents (transcriptions de Claude Code), attribués par leur heure. usd : estimation aux tarifs publics de l'API ; rien n'est facturé à l'appel avec un abonnement.",
+      "properties": {
+        "appels": { "type": "integer", "minimum": 0, "description": "Réponses de l'API comptées." },
+        "entree": { "type": "integer", "minimum": 0, "description": "Tokens d'entrée hors cache." },
+        "cache_ecriture": { "type": "integer", "minimum": 0, "description": "Tokens écrits dans le cache (5 min et 1 h)." },
+        "cache_lecture": { "type": "integer", "minimum": 0, "description": "Tokens lus dans le cache." },
+        "sortie": { "type": "integer", "minimum": 0, "description": "Tokens de sortie, réflexion comprise." },
+        "usd": { "type": "number", "minimum": 0, "description": "Prix estimé en dollars US, appels sans tarif exclus." },
+        "sans_tarif": { "type": "integer", "minimum": 0, "description": "Appels d'un modèle absent de prix.tsv : comptés en tokens, pas en dollars." }
       }
     },
     "message": {

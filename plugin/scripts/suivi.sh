@@ -17,7 +17,12 @@
 # L'étape boucle suit seule les tâches de plan.md (faites ou bloquées / total) dès qu'elle a commencé.
 # Tâches : statut, corrections et relances lus dans plan.md à chaque écriture ; la phase de la tâche en cours
 # (tâche) donne sa progression ; fait : 100 %.
-# Source des messages : $SUIVI_SOURCE, sinon orchestrateur. Codes : 0 ok · 2 erreur d'usage.
+# Coûts : chaque écriture note la session Claude Code ($CLAUDE_CODE_SESSION_ID) et extrait, en reprenant où elle
+# s'était arrêtée, l'usage de chaque appel API de ses transcriptions et de celles de ses sous-agents
+# ($CLAUDE_CONFIG_DIR, sinon ~/.claude : projects/*/<session>.jsonl et <session>/subagents/*.jsonl) dans
+# suivis/.usage.tsv. Un appel compte pour la commande, l'étape et la tâche en cours à son heure ; son prix
+# vient de prix.tsv (tarifs publics de l'API : une estimation, rien n'est facturé à l'appel avec un abonnement).
+# Heure : $SUIVI_MAINTENANT (tests), sinon maintenant. Source des messages : $SUIVI_SOURCE, sinon orchestrateur. Codes : 0 ok · 2 erreur d'usage.
 D=$(cd "$(dirname "$0")" && pwd)
 export SUIVI_INTERNE=1 # pas de boucle : erreur() de lib.sh n'appelle pas suivi.sh depuis suivi.sh
 . "$D/lib.sh"
@@ -25,6 +30,10 @@ G=$F/suivis
 J=$G/suivi.json
 PAGE=statut.html
 SCHEMA=https://raw.githubusercontent.com/tixplop/simple-factory/master/schemas/suivi.schema.json
+U=$G/.usage.tsv          # date, id du message, modèle, vitesse, entrée, cache 5 min, cache 1 h, lecture cache, sortie
+OFF=$G/.usage-offsets    # transcription, octets déjà lus
+SES=$G/.sessions         # sessions Claude Code de la commande
+CC=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
 
 # Étapes de chaque commande : id|poids|titre (le poids pèse dans la progression globale).
 etapes_de() {
@@ -80,11 +89,41 @@ function z(v) { return v == "" ? "null" : v }
 function msg(niv, t) { nm++; M[nm] = "{\"date\": " s(NOW) ", \"niveau\": " s(niv) ", \"etape\": " n(H["etape_courante"]) ", \"source\": " s(esc(SRC)) ", \"texte\": " s(t) "}" }
 function trouver(id,   i) { for (i = 1; i <= ne; i++) if (E[i, "id"] == id) return i; print "ERREUR: étape inconnue : " id " (étapes : " ids() ")" > "/dev/stderr"; exit 3 }
 function ids(   i, o) { o = ""; for (i = 1; i <= ne; i++) o = o (i > 1 ? ", " : "") E[i, "id"]; return o }
+# Coûts : prix de chaque enregistrement (tarifs de prix.tsv), puis cumul par fenêtre [debut, fin).
+function tarifs(   nl, L, i, f) {
+  nl = split(ENVIRON["PRIX"], L, "\n")
+  for (i = 1; i <= nl; i++) {
+    if (L[i] ~ /^Relevé: /) { RELEVE = substr(L[i], 9); continue }
+    if (L[i] ~ /^#/ || L[i] == "") continue
+    split(L[i], f, "\t"); P[f[1]] = L[i]
+  }
+}
+function prix(r,   f, p, k, x) {
+  split(r, f, "\t"); if (!(f[3] in P)) return -1
+  split(P[f[3]], p, "\t")
+  k = (f[4] == "fast" ? p[7] : 1) * (p[8] > 0 && f[5] + f[6] + f[7] + f[8] > p[8] ? p[9] : 1)
+  x = f[5] * p[2] + f[6] * p[3] + f[7] * p[4] + f[8] * p[5] + f[9] * p[6]
+  return x * k / 1000000
+}
+function cumuler(cle, a, b,   r) { # a <= date < b (b vide : en cours)
+  if (a == "") return
+  for (r in RU) if (RD[r] >= a && (b == "" || RD[r] < b)) {
+    CO[cle, "appels"]++; CO[cle, "entree"] += RF[r, 5]; CO[cle, "cache_ecriture"] += RF[r, 6] + RF[r, 7]
+    CO[cle, "cache_lecture"] += RF[r, 8]; CO[cle, "sortie"] += RF[r, 9]
+    if (RP[r] < 0) CO[cle, "sans_tarif"]++; else CO[cle, "usd"] += RP[r]
+  }
+}
+function cout(cle) {
+  return "{\"appels\": " CO[cle, "appels"] + 0 ", \"entree\": " CO[cle, "entree"] + 0 ", \"cache_ecriture\": " CO[cle, "cache_ecriture"] + 0 \
+    ", \"cache_lecture\": " CO[cle, "cache_lecture"] + 0 ", \"sortie\": " CO[cle, "sortie"] + 0 ", \"usd\": " sprintf("%.4f", CO[cle, "usd"]) \
+    ", \"sans_tarif\": " CO[cle, "sans_tarif"] + 0 "}"
+}
 function reprendre() { if (H["statut"] != "en-cours") { H["statut"] = "en-cours"; H["fin"] = "" } }
-BEGIN { NOW = ENVIRON["NOW"]; SRC = ENVIRON["SRC"]; OP = ENVIRON["OP"]; A1 = ENVIRON["A1"]; A2 = ENVIRON["A2"]; A3 = ENVIRON["A3"]; A4 = ENVIRON["A4"]
+BEGIN { UF = ENVIRON["UF"]; H0 = ENVIRON["H0"]; NOW = ENVIRON["NOW"]; SRC = ENVIRON["SRC"]; OP = ENVIRON["OP"]; A1 = ENVIRON["A1"]; A2 = ENVIRON["A2"]; A3 = ENVIRON["A3"]; A4 = ENVIRON["A4"]
   split("id titre poids statut progression faits total detail debut fin", K, " ")
   split("id titre statut phase progression corrections relances detail debut fin", KT, " ")
   PH["développement"] = 25; PH["correction"] = 40; PH["contrôles"] = 60; PH["relecture"] = 80 }
+FILENAME == UF { if ($1 >= H0 || H0 == "") RU[$2 != "" ? $2 : "l" NR] = $0; next }
 /^  "etapes": \[/ { sec = "e"; next }
 /^  "messages": \[/ { sec = "m"; next }
 /^  "taches": \[/ { sec = "t"; next }
@@ -161,11 +200,20 @@ END {
   ci = ca = ce = 0; d = nm > 1000 ? nm - 999 : 1
   for (j = d; j <= nm; j++) { v = get(M[j], "niveau"); if (v == "info") ci++; else if (v == "alerte") ca++; else if (v == "erreur") ce++ }
 
+  # Coûts de la commande, de chaque étape et de chaque tâche
+  tarifs(); fc = H["fin"]
+  for (r in RU) { RD[r] = substr(RU[r], 1, index(RU[r], "\t") - 1); split(RU[r], f9, "\t"); for (j = 5; j <= 9; j++) RF[r, j] = f9[j] + 0; RP[r] = prix(RU[r]) }
+  cumuler("cmd", H["debut"], fc)
+  for (i = 1; i <= ne; i++) if (E[i, "statut"] != "ignorée") cumuler("e" i, E[i, "debut"], E[i, "fin"] != "" ? E[i, "fin"] : fc)
+  for (i = 1; i <= n2; i++) cumuler("t" i, N[i, "debut"], N[i, "fin"] != "" ? N[i, "fin"] : fc)
+
   if (OP == "resume") {
     print "SUIVI: " H["commande"] " · " H["statut"] " · " H["progression"] " % · étape : " (H["etape_courante"] != "" ? H["etape_courante"] : "aucune") " · mis à jour " H["mise_a_jour"]
     for (i = 1; i <= ne; i++) print "ÉTAPE: " E[i, "id"] " " E[i, "statut"] " " E[i, "progression"] " %" (E[i, "total"] != "" ? " (" E[i, "faits"] "/" E[i, "total"] ")" : "") (E[i, "detail"] != "" ? " · " unesc(E[i, "detail"]) : "")
     for (i = 1; i <= n2; i++) { CT[N[i, "statut"]]++; if (N[i, "statut"] == "en-cours") print "TÂCHE: " N[i, "id"] " " N[i, "phase"] " " N[i, "progression"] " %" (N[i, "corrections"] ? " · corrections " N[i, "corrections"] : "") (N[i, "detail"] != "" ? " · " unesc(N[i, "detail"]) : "") }
     if (n2) print "TÂCHES: " CT["fait"] + 0 " faites · " CT["en-cours"] + 0 " en cours · " CT["bloquée"] + 0 " bloquées · " CT["à-faire"] + 0 " à faire"
+    tk = CO["cmd", "entree"] + CO["cmd", "cache_ecriture"] + CO["cmd", "cache_lecture"] + CO["cmd", "sortie"]
+    print "COÛT: " sprintf("%.2f", CO["cmd", "usd"]) " $ estimés · " tk " tokens · " CO["cmd", "appels"] + 0 " appels" (CO["cmd", "sans_tarif"] ? " · " CO["cmd", "sans_tarif"] " sans tarif" : "")
     print "MESSAGES: " ci " info · " ca " alertes · " ce " erreurs"
     for (j = d; j <= nm; j++) { v = get(M[j], "niveau"); if (v != "info") last[++nl] = toupper(v) ": " get(M[j], "date") " " unesc(get(M[j], "texte")) }
     for (j = (nl > 5 ? nl - 4 : 1); j <= nl; j++) print last[j]
@@ -186,17 +234,19 @@ END {
   print "  \"etape_courante\": " n(H["etape_courante"]) ","
   print "  \"activite\": " (H["act_date"] == "" ? "null" : "{\"date\": " s(H["act_date"]) ", \"texte\": " s(H["act_texte"]) "}") ","
   print "  \"compteurs\": {\"info\": " ci ", \"alerte\": " ca ", \"erreur\": " ce "},"
+  print "  \"cout\": " cout("cmd") ","
+  print "  \"tarifs\": " s(RELEVE) ","
   print "  \"etapes\": ["
   for (i = 1; i <= ne; i++)
     print "    {\"id\": " s(E[i, "id"]) ", \"titre\": " s(E[i, "titre"]) ", \"poids\": " E[i, "poids"] ", \"statut\": " s(E[i, "statut"]) \
       ", \"progression\": " E[i, "progression"] ", \"faits\": " z(E[i, "faits"]) ", \"total\": " z(E[i, "total"]) \
-      ", \"detail\": " s(E[i, "detail"]) ", \"debut\": " n(E[i, "debut"]) ", \"fin\": " n(E[i, "fin"]) "}" (i < ne ? "," : "")
+      ", \"detail\": " s(E[i, "detail"]) ", \"debut\": " n(E[i, "debut"]) ", \"fin\": " n(E[i, "fin"]) ", \"cout\": " cout("e" i) "}" (i < ne ? "," : "")
   print "  ],"
   print "  \"taches\": ["
   for (i = 1; i <= n2; i++)
     print "    {\"id\": " s(N[i, "id"]) ", \"titre\": " s(N[i, "titre"]) ", \"statut\": " s(N[i, "statut"]) ", \"phase\": " n(N[i, "phase"]) \
       ", \"progression\": " N[i, "progression"] ", \"corrections\": " N[i, "corrections"] ", \"relances\": " N[i, "relances"] \
-      ", \"detail\": " s(N[i, "detail"]) ", \"debut\": " n(N[i, "debut"]) ", \"fin\": " n(N[i, "fin"]) "}" (i < n2 ? "," : "")
+      ", \"detail\": " s(N[i, "detail"]) ", \"debut\": " n(N[i, "debut"]) ", \"fin\": " n(N[i, "fin"]) ", \"cout\": " cout("t" i) "}" (i < n2 ? "," : "")
   print "  ],"
   print "  \"messages\": ["
   for (j = d; j <= nm; j++) print "    " M[j] (j < nm ? "," : "")
@@ -207,15 +257,58 @@ END {
 # Applique OP au suivi (réécriture atomique) ; résumé : affiche sans écrire.
 appliquer() {
   t=$(taches)
-  export OP NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ) SRC=${SUIVI_SOURCE:-orchestrateur} PRODUIT=$(produit) \
+  export OP NOW=${SUIVI_MAINTENANT:-$(date -u +%Y-%m-%dT%H:%M:%SZ)} SRC=${SUIVI_SOURCE:-orchestrateur} PRODUIT=$(produit) \
     PT=$(printf '%s\n' "$t" | grep -c .) PF=$(printf '%s\n' "$t" | awk -F'\t' '$2 == "fait"' | grep -c .) \
     PB=$(printf '%s\n' "$t" | awk -F'\t' '$2 == "bloquée"' | grep -c .) A1=${A1:-} A2=${A2:-} A3=${A3:-} A4=${A4:-} CATALOGUE=${CATALOGUE:-} SCHEMA TACHES="$(taches_plan)"
   src=$J; [ "$OP" = init ] && src=/dev/null
-  if [ "$OP" = resume ]; then awk "$AWK" "$src"; return; fi
-  awk "$AWK" "$src" >"$J.tmp" || { rm -f "$J.tmp"; exit 2; }
+  mkdir -p "$G"; touch "$U"
+  if [ "$OP" != resume ]; then
+    [ "$OP" = init ] && : >"$SES" # nouvelle commande : ses seules sessions ; l'usage antérieur est ignoré (H0)
+    sid=${CLAUDE_CODE_SESSION_ID:-}
+    [ -n "$sid" ] && ! grep -qxF "$sid" "$SES" 2>/dev/null && echo "$sid" >>"$SES"
+    extraire_usage
+  fi
+  export UF=$U PRIX="$(cat "$D/prix.tsv" 2>/dev/null)" H0=$([ "$OP" = init ] && echo "$NOW")
+  if [ "$OP" = resume ]; then LC_NUMERIC=C awk "$AWK" "$U" "$src"; return; fi
+  LC_NUMERIC=C awk "$AWK" "$U" "$src" >"$J.tmp" || { rm -f "$J.tmp"; exit 2; }
+  [ "$OP" = init ] && { awk -F'\t' -v h="$NOW" '$1 >= h' "$U" >"$U.tmp"; mv "$U.tmp" "$U"; }
   mv "$J.tmp" "$J"
   { printf 'suiviRecu('; cat "$J"; printf ');\n'; } >"$G/suivi.js.tmp" && mv "$G/suivi.js.tmp" "$G/suivi.js"
   cmp -s "$D/statut.html" "$PAGE" || cp "$D/statut.html" "$PAGE"
+}
+
+# Extrait des transcriptions des sessions de la commande l'usage des appels API qu'elles ont ajoutés depuis la
+# dernière lecture (lignes complètes seulement), une ligne par message dans $U (doublons : le dernier compte).
+EXTRAIRE='
+function num(s, k,   i, r) { i = index(s, k); if (!i) return 0; r = substr(s, i + length(k)); match(r, /^[0-9]+/); return RLENGTH > 0 ? substr(r, 1, RLENGTH) + 0 : 0 }
+function txt(s, k,   i, r) { i = index(s, k); if (!i) return ""; r = substr(s, i + length(k)); return substr(r, 1, index(r, "\"") - 1) }
+{ u = index($0, "\"usage\":{\"input_tokens\":"); m = index($0, "\"message\":{"); if (!u || !m || m > u) next
+  ms = substr($0, m, u - m); us = substr($0, u)
+  r = $0; ts = ""; while ((i = index(r, "\"timestamp\":\"")) > 0) { r = substr(r, i + 13); ts = substr(r, 1, index(r, "\"") - 1) }
+  if (ts == "") next
+  c1 = num(us, "\"ephemeral_1h_input_tokens\":"); cw = num(us, "\"cache_creation_input_tokens\":")
+  print substr(ts, 1, 19) "Z\t" txt(ms, "\"id\":\"") "\t" txt(ms, "\"model\":\"") "\t" (txt(us, "\"speed\":\"") == "fast" ? "fast" : "standard") "\t" \
+    num(us, "\"input_tokens\":") "\t" (cw - c1 > 0 ? cw - c1 : 0) "\t" c1 "\t" num(us, "\"cache_read_input_tokens\":") "\t" num(us, "\"output_tokens\":") }'
+extraire_usage() {
+  [ -s "$SES" ] || return 0
+  touch "$OFF"; : >"$OFF.tmp"
+  while read -r sid; do
+    for m in "$CC"/projects/*/"$sid".jsonl; do
+      [ -f "$m" ] || continue
+      for f in "$m" "${m%.jsonl}"/subagents/*.jsonl; do
+        [ -f "$f" ] || continue
+        taille=$(($(wc -c <"$f"))); off=$(awk -F'\t' -v f="$f" '$1 == f { o = $2 } END { print o + 0 }' "$OFF")
+        [ "$taille" -lt "$off" ] && off=0 # transcription réécrite : tout relire
+        if [ "$taille" -gt "$off" ]; then
+          tail -c +$((off + 1)) "$f" | head -c $((taille - off)) >"$G/.morceau"; k=$((taille - off))
+          [ "$(tail -c 1 "$G/.morceau" | od -An -tx1 | tr -d ' \n')" = 0a ] || k=$((k - $(tail -n 1 "$G/.morceau" | wc -c)))
+          [ $k -gt 0 ] && { head -c $k "$G/.morceau" | LC_ALL=C awk "$EXTRAIRE" >>"$U"; off=$((off + k)); }
+        fi
+        printf '%s\t%s\n' "$f" "$off" >>"$OFF.tmp"
+      done
+    done
+  done <"$SES"
+  mv "$OFF.tmp" "$OFF"; rm -f "$G/.morceau"
 }
 
 # Tâches de plan.md : id, statut, titre, corrections, relances (séparés par des tabulations).

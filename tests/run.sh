@@ -316,16 +316,17 @@ if t surveillance; then projet sv
   kill $a $b 2>/dev/null; wait 2>/dev/null
 fi
 
+# Suivi : validation par le schéma, champ de tête, ligne d'une étape ou d'une tâche.
+# Valide suivi.json contre son schéma (jsonschema, sinon jq pour la seule syntaxe, sinon rien).
+valide() {
+  if python3 -c 'import jsonschema' 2>/dev/null; then
+    python3 -c 'import json, jsonschema, sys; jsonschema.Draft202012Validator(json.load(open(sys.argv[2])), format_checker=jsonschema.FormatChecker()).validate(json.load(open(sys.argv[1])))' project/factory/suivis/suivi.json "$R/schemas/suivi.schema.json"
+  elif command -v jq >/dev/null; then jq -e . project/factory/suivis/suivi.json >/dev/null
+  else true; fi
+}
+champ() { sed -n "s/^  \"$1\": \"*\([^\",]*\)\"*,\$/\1/p" project/factory/suivis/suivi.json; }
+etape() { grep "\"id\": \"$1\"" project/factory/suivis/suivi.json; }
 if t suivi; then projet sj
-  # Valide suivi.json contre son schéma (jsonschema, sinon jq pour la seule syntaxe, sinon rien).
-  valide() {
-    if python3 -c 'import jsonschema' 2>/dev/null; then
-      python3 -c 'import json, jsonschema, sys; jsonschema.Draft202012Validator(json.load(open(sys.argv[2])), format_checker=jsonschema.FormatChecker()).validate(json.load(open(sys.argv[1])))' project/factory/suivis/suivi.json "$R/schemas/suivi.schema.json"
-    elif command -v jq >/dev/null; then jq -e . project/factory/suivis/suivi.json >/dev/null
-    else true; fi
-  }
-  champ() { sed -n "s/^  \"$1\": \"*\([^\",]*\)\"*,\$/\1/p" project/factory/suivis/suivi.json; }
-  etape() { grep "\"id\": \"$1\"" project/factory/suivis/suivi.json; }
   lancer "$X/commit-tache.sh" T-002
   verifier "sans suivi, les scripts n'en créent pas" '[ ! -f project/factory/suivis/suivi.json ]'
   lancer "$X/suivi.sh" étape specifier en-cours; verifier "pas de suivi : code 2" '[ $code = 2 ]'
@@ -370,7 +371,7 @@ if t suivi; then projet sj
   "$X/suivi.sh" début build >/dev/null
   verifier "début sur une construction en cours : reprise, rien d'effacé" '[ ! -f project/factory/suivis/suivi-precedent.json ] && grep -q "Reprise de build" project/factory/suivis/suivi.json && grep -q "T-003 bloquée" project/factory/suivis/suivi.json'
   "$X/suivi.sh" fin terminé "v0.1.0" >/dev/null
-  verifier "fin : étapes restantes ignorées, 100 %" '[ "$(champ statut)" = terminé ] && [ "$(champ progression)" = 100 ] && etape stack | grep -q "\"statut\": \"ignorée\"" && ! grep -q "\"fin\": null," project/factory/suivis/suivi.json && valide'
+  verifier "fin : étapes restantes ignorées, 100 %" '[ "$(champ statut)" = terminé ] && [ "$(champ progression)" = 100 ] && etape stack | grep -q "\"statut\": \"ignorée\"" && ! grep -q "^  \"fin\": null," project/factory/suivis/suivi.json && valide'
   "$X/suivi.sh" début improve "ajouter un export" >/dev/null
   verifier "nouvelle commande : ancien suivi gardé à part" '[ -f project/factory/suivis/suivi-precedent.json ] && [ "$(champ commande)" = improve ] && ! grep -q "T-003 bloquée" project/factory/suivis/suivi.json'
   J=$TMP/journal.jsonl; echo '{}' >"$J"
@@ -378,6 +379,45 @@ if t suivi; then projet sj
   verifier "surveillance : relevé d'activité dans le suivi" 'grep -q "^  \"activite\": {\"date\": \"[^\"]*\", \"texte\": \"ACTIF : " project/factory/suivis/suivi.json && valide'
   lancer env SURVEILLANCE_PAS=0.01 SURVEILLANCE_SILENCE=0 timeout 10 "$X/surveillance.sh" demo "$TMP/absent.jsonl"
   verifier "surveillance : alerte consignée, le suivi ne compte pas comme activité" 'echo "$sortie" | grep -q "SANS ACTIVITÉ" && grep -q "\"niveau\": \"alerte\", .*\"source\": \"surveillance\", \"texte\": \"surveillance : SANS ACTIVITÉ" project/factory/suivis/suivi.json'
+fi
+
+if t couts; then projet sc
+  # Fausses transcriptions de Claude Code : session s1 et un sous-agent ; heure du suivi fixée.
+  CCD=$TMP/cc; T1=$CCD/projects/-p/s1.jsonl; T2=$CCD/projects/-p/s1/subagents/agent-a.jsonl; mkdir -p "${T2%/*}"; : >"$T1"; : >"$T2"
+  ligne() { # date id modèle vitesse entrée cache-5min cache-1h lecture sortie
+    printf '{"parentUuid":"p","type":"assistant","message":{"model":"%s","id":"%s","type":"message","role":"assistant","content":[{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"command":"echo \\"usage\\""}}],"usage":{"input_tokens":%s,"cache_creation_input_tokens":%s,"cache_read_input_tokens":%s,"output_tokens":%s,"cache_creation":{"ephemeral_1h_input_tokens":%s,"ephemeral_5m_input_tokens":%s},"iterations":[{"input_tokens":9,"output_tokens":9}],"speed":"%s"}},"timestamp":"%s","uuid":"u"}\n' \
+      "$3" "$2" "$5" $(($6 + $7)) "$8" "$9" "$7" "$6" "$4" "$1"
+  }
+  s() { h=$1; shift; env CLAUDE_CONFIG_DIR="$CCD" CLAUDE_CODE_SESSION_ID=s1 SUIVI_MAINTENANT="2026-01-01T$h:00Z" "$X/suivi.sh" "$@" >/dev/null; }
+  cout() { grep "^  \"cout\": " project/factory/suivis/suivi.json; }
+  ligne 2026-01-01T09:59:00.100Z m0 claude-opus-5-5 standard 1000000 0 0 0 0 >>"$T1"   # avant la commande : ignoré
+  s 10:00 début build
+  verifier "début : coût nul, tarifs datés, valide" 'cout | grep -q "\"appels\": 0, .*\"usd\": 0.0000" && grep -q "^  \"tarifs\": \"20[0-9-]*\"," project/factory/suivis/suivi.json && valide'
+  s 10:00 étape specifier en-cours
+  ligne 2026-01-01T10:00:30.500Z m1 claude-opus-5-5 standard 1000000 0 0 0 0 >>"$T1"
+  ligne 2026-01-01T10:00:31.000Z m1 claude-opus-5-5 standard 1000000 0 0 0 100000 >>"$T1"  # même message, dernier état : 4 + 2 $
+  s 10:01 étape specifier fait
+  verifier "appel compté une fois (dernier état), avant la commande ignoré : 6 $" 'cout | grep -q "\"appels\": 1, \"entree\": 1000000, .*\"sortie\": 100000, \"usd\": 6.0000" && etape specifier | grep -q "\"cout\": {\"appels\": 1, .*\"usd\": 6.0000"'
+  s 10:01 étape stack en-cours
+  ligne 2026-01-01T10:01:10.000Z m2 claude-opus-5-5 fast 0 0 0 0 1000000 >>"$T2"            # rapide : 20 × 2
+  ligne 2026-01-01T10:01:20.000Z m3 claude-haiku-5-5 standard 200000 0 0 0 0 >>"$T2"       # prompt > 100K : 0,02 × 5
+  ligne 2026-01-01T10:01:30.000Z m4 claude-sonnet-5-5 standard 0 1000000 1000000 1000000 0 >>"$T2" # 2,5 + 4 + 0,1
+  ligne 2026-01-01T10:01:40.000Z m5 modele-inconnu standard 5 0 0 0 5 >>"$T2"
+  printf '{"type":"assistant","message":{"model":"claude-opus-5-5","id":"m6"' >>"$T2"      # ligne en cours d'écriture
+  s 10:02 étape stack fait
+  verifier "sous-agent, mode rapide, seuil de prompt, cache 5 min et 1 h, modèle sans tarif, ligne incomplète attendue" 'etape stack | grep -q "\"cout\": {\"appels\": 4, \"entree\": 200005, \"cache_ecriture\": 2000000, \"cache_lecture\": 1000000, \"sortie\": 1000005, \"usd\": 46.7000, \"sans_tarif\": 1}" && valide'
+  printf ',"type":"message","usage":{"input_tokens":0,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":50000},"speed":"standard"},"timestamp":"2026-01-01T10:02:30.000Z"}\n' >>"$T2"
+  s 10:02 étape boucle en-cours "developer · T-002"
+  s 10:02 tâche T-002 développement developer
+  s 10:03 message info "tâche finie"
+  verifier "ligne complétée lue une fois, comptée dans l'étape et la tâche en cours" 'etape boucle | grep -q "\"cout\": {\"appels\": 1, .*\"sortie\": 50000, \"usd\": 1.0000" && etape T-002 | grep -q "\"cout\": {\"appels\": 1, .*\"usd\": 1.0000" && etape T-003 | grep -q "\"cout\": {\"appels\": 0," && [ "$(grep -c "	m6	" project/factory/suivis/.usage.tsv)" = 1 ]'
+  verifier "commande : total de toutes les étapes" 'cout | grep -q "\"appels\": 6, .*\"usd\": 53.7000, \"sans_tarif\": 1}" && valide'
+  lancer env SUIVI_MAINTENANT=2026-01-01T10:04:00Z "$X/suivi.sh"
+  verifier "résumé : coût estimé" 'echo "$sortie" | grep -q "^COÛT: 53.70 \$ estimés · 5350010 tokens · 6 appels · 1 sans tarif"'
+  s 10:05 début improve "export"
+  verifier "nouvelle commande : coûts repartis de zéro, usage antérieur écarté" 'cout | grep -q "\"appels\": 0," && [ ! -s project/factory/suivis/.usage.tsv ]'
+  lancer env CLAUDE_CONFIG_DIR="$TMP/vide" CLAUDE_CODE_SESSION_ID= "$X/suivi.sh" message info "sans session"
+  verifier "sans session ni transcription : suivi écrit, coût nul" '[ $code = 0 ] && cout | grep -q "\"appels\": 0," && valide'
 fi
 
 if t contrastes; then
