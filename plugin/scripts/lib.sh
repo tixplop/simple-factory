@@ -81,13 +81,15 @@ bloc_tache() { awk -v t="### $1 " 'index($0, t) == 1 {e = 1; print; next} e && /
 champ_tache() { bloc_tache "$1" | sed -n "s/^$2: *//p" | head -1; }
 
 # Modifie la ligne "Champ: …" d'une tâche (l'ajoute après Statut: si absente ; valeur vide : supprime).
+# Une seule ligne par champ : les doublons laissés par une version antérieure disparaissent.
 poser_champ() {
-  awk -v t="### $1 " -v c="$2" -v v="$3" '
+  p=$(bloc_tache "$1" | grep -c "^$2: ")
+  awk -v t="### $1 " -v c="$2" -v v="$3" -v p="$p" '
     function fin() { if (e && !fait && v != "") { print c ": " v } }
     index($0, t) == 1 { e = 1; fait = 0; print; next }
     e && /^##/ { fin(); e = 0 }
-    e && index($0, c ": ") == 1 { if (v != "") print c ": " v; fait = 1; next }
-    e && /^Statut: / && c != "Statut" { print; if (!fait && v != "") print c ": " v; fait = 1; next }
+    e && index($0, c ": ") == 1 { if (v != "" && !fait) print c ": " v; fait = 1; next }
+    e && /^Statut: / && c != "Statut" && !p { print; if (!fait && v != "") print c ": " v; fait = 1; next }
     { print }
     END { fin() }' "$PLAN" >"$PLAN.tmp" && mv "$PLAN.tmp" "$PLAN"
 }

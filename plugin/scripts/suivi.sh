@@ -20,7 +20,8 @@
 # Coûts : chaque écriture note la session Claude Code ($CLAUDE_CODE_SESSION_ID) et extrait, en reprenant où elle
 # s'était arrêtée, l'usage de chaque appel API de ses transcriptions et de celles de ses sous-agents
 # ($CLAUDE_CONFIG_DIR, sinon ~/.claude : projects/*/<session>.jsonl et <session>/subagents/*.jsonl) dans
-# suivis/.usage.tsv. Un appel compte pour la commande, l'étape et la tâche en cours à son heure ; son prix
+# suivis/.usage.tsv. Un appel compte pour la commande, l'étape en cours à son heure (la plus récemment ouverte,
+# si une étape s'ouvre pendant une autre : il ne compte jamais deux fois) et la tâche en cours ; son prix
 # vient de prix.tsv (tarifs publics de l'API : une estimation, rien n'est facturé à l'appel avec un abonnement).
 # Heure : $SUIVI_MAINTENANT (tests), sinon maintenant. Source des messages : $SUIVI_SOURCE, sinon orchestrateur. Codes : 0 ok · 2 erreur d'usage.
 D=$(cd "$(dirname "$0")" && pwd)
@@ -111,6 +112,22 @@ function cumuler(cle, a, b,   r) { # a <= date < b (b vide : en cours)
     CO[cle, "appels"]++; CO[cle, "entree"] += RF[r, 5]; CO[cle, "cache_ecriture"] += RF[r, 6] + RF[r, 7]
     CO[cle, "cache_lecture"] += RF[r, 8]; CO[cle, "sortie"] += RF[r, 9]
     if (RP[r] < 0) CO[cle, "sans_tarif"]++; else CO[cle, "usd"] += RP[r]
+  }
+}
+# Étapes : un appel compte pour une seule étape, la plus récemment ouverte de celles en cours à son heure
+# (design ouvert pendant specifier : ses appels ne comptent que pour design). La somme des étapes = la commande.
+function cumuler_etapes(fc,   r, i, b, o, ob) {
+  for (r in RU) {
+    o = 0; ob = ""
+    for (i = 1; i <= ne; i++) {
+      if (E[i, "statut"] == "ignorée" || E[i, "debut"] == "") continue
+      b = E[i, "fin"] != "" ? E[i, "fin"] : fc
+      if (RD[r] >= E[i, "debut"] && (b == "" || RD[r] < b) && E[i, "debut"] >= ob) { o = i; ob = E[i, "debut"] }
+    }
+    if (!o) continue
+    CO["e" o, "appels"]++; CO["e" o, "entree"] += RF[r, 5]; CO["e" o, "cache_ecriture"] += RF[r, 6] + RF[r, 7]
+    CO["e" o, "cache_lecture"] += RF[r, 8]; CO["e" o, "sortie"] += RF[r, 9]
+    if (RP[r] < 0) CO["e" o, "sans_tarif"]++; else CO["e" o, "usd"] += RP[r]
   }
 }
 function cout(cle) {
@@ -204,7 +221,7 @@ END {
   tarifs(); fc = H["fin"]
   for (r in RU) { RD[r] = substr(RU[r], 1, index(RU[r], "\t") - 1); split(RU[r], f9, "\t"); for (j = 5; j <= 9; j++) RF[r, j] = f9[j] + 0; RP[r] = prix(RU[r]) }
   cumuler("cmd", H["debut"], fc)
-  for (i = 1; i <= ne; i++) if (E[i, "statut"] != "ignorée") cumuler("e" i, E[i, "debut"], E[i, "fin"] != "" ? E[i, "fin"] : fc)
+  cumuler_etapes(fc)
   for (i = 1; i <= n2; i++) cumuler("t" i, N[i, "debut"], N[i, "fin"] != "" ? N[i, "fin"] : fc)
 
   if (OP == "resume") {

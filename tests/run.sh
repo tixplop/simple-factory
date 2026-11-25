@@ -106,6 +106,8 @@ if t verifier-tache; then projet vt
   lancer "$X/verifier-tache.sh" T-002
   verifier "AC-001-2 sans test, carte sans REQ-001 (srv/ couvre le fichier)" '[ $code = 1 ] && echo "$sortie" | grep -q "AC-001-2 sans test" && ! echo "$sortie" | grep -q "AC-001-3" && echo "$sortie" | grep -q "pas de ligne pour REQ-001" && ! echo "$sortie" | grep -q "recherche.rs"'
   printf '%s\n' "fn req001_ac1_ac2() {}" >demo/srv/recherche.rs; echo "- REQ-001 recherche → srv/recherche.rs" >>demo/CARTE.md
+  lancer "$X/verifier-tache.sh" T-002 --auto
+  verifier "auto-contrôle : sans le test tracé (périmé ici)" '[ $code = 0 ] && echo "$sortie" | grep -q "VERDICT: OK"'
   lancer "$X/verifier-tache.sh" T-002
   verifier "empreinte périmée détectée" '[ $code = 1 ] && echo "$sortie" | grep -q "ne couvre pas le diff"'
   "$X/test-tache.sh" >/dev/null
@@ -114,6 +116,37 @@ if t verifier-tache; then projet vt
   echo w >demo/web/nouveau.ts; echo "fn REQ002_AC1(){}" >demo/web/tri_test.ts; "$X/test-tache.sh" >/dev/null
   lancer "$X/verifier-tache.sh" T-003
   verifier "fichier ajouté hors carte, test ignoré, AC via spec" '[ $code = 1 ] && echo "$sortie" | grep -q "ni web/nouveau.ts" && ! echo "$sortie" | grep -q tri_test && ! echo "$sortie" | grep -q "AC-002-1"'
+fi
+
+if t contexte; then projet cx
+  # Mémoire de la factory : une vue longue, un composant, des tokens, une DEC, des maquettes, une carte.
+  awk '{print} /^### T-002 /{print "Statut: à-faire"; print "REQ: REQ-001"; print "Fichiers: srv/recherche.rs, web/b.ts"; print "Design: V-001, C-001"; getline; getline}' project/factory/plan.md >p.tmp && mv p.tmp project/factory/plan.md
+  sed -i 's/^- AC-001-1: trouve$/- AC-001-1: trouve (DEC-001)/' project/factory/spec.md
+  { echo "### DEC-001 — Stack : recherche"; echo "Recommandé: grep"; echo "### DEC-002 — autre"; echo "Recommandé: rien"; } >project/factory/decisions.md
+  { echo "Interface: web"; echo "## Vues"; echo "### V-001 — Liste"; echo "But: lister · REQ: REQ-001, REQ-002"; echo "Contenu"; echo ""
+    for i in $(seq 1 90); do echo "- remplissage $i (REQ-099)"; done
+    echo "États :"; echo "- Recherche vide (REQ-001) : « Aucun résultat », \`--ink-muted\`, maquette \`maquettes/V-001-v2-vide.png\`"
+    echo "- suite du passage, maquette ancienne \`maquettes/V-001-vide.png\`"; echo "- Tri (REQ-002)"
+    echo "### V-002 — Autre"; echo "But: autre · REQ: REQ-002"; echo "### V-003 — Plage"; echo "But: plage · REQ: REQ-005 à REQ-009"; echo "## Textes"; } >project/factory/design.md
+  { echo "# Design system"; echo "## Règles d'usage"; echo "- tokens seulement"; echo "## Tokens"; echo "| Token | Clair | Usage |"; echo "|---|---|---|"
+    echo "| \`--ink-muted\` | #555 | texte atténué |"; echo "| \`--accent\` | #00f | accent |"; echo "### Contrastes"; echo "| \`--ink-muted\` | 4,6 |"
+    echo "## Composants"; echo "### C-001 — Liste"; echo "Rôle : liste · page \`maquettes/design-system-REQ-001.png\` et \`maquettes/design-system-REQ-050.png\`"; echo "### C-002 — Autre"; } >project/factory/design-system.md
+  mkdir -p project/factory/maquettes; for m in V-001-v2-vide V-001-vide design-system-REQ-001 design-system-REQ-050; do : >project/factory/maquettes/$m.png; done
+  printf '%s\n' '# Carte du code' '- srv/ — serveur' '- web/b.ts — vue' '- t.sh — tests' '## Fonctionnalités' '- REQ-001 recherche → srv/' '- REQ-0011 autre → x' >demo/CARTE.md
+  lancer "$X/contexte.sh" T-002
+  verifier "tâche : bloc, commandes, REQ, DEC citée seule" '[ $code = 0 ] && echo "$sortie" | grep -q "^Fichiers: srv/recherche.rs" && echo "$sortie" | grep -q "^- test rapide: " && echo "$sortie" | grep -q "^=== project/factory/spec.md · REQ-001 · l. 3-8" && echo "$sortie" | grep -q "^Recommandé: grep" && ! echo "$sortie" | grep -q "DEC-002"'
+  verifier "vue longue réduite : début, passage cité avec sa suite et son introduction, coupures numérotées" 'echo "$sortie" | grep -q "^=== project/factory/design.md · V-001 · l. 3-100 (98 lignes : début et passages qui citent REQ-001" && echo "$sortie" | grep -q "^États :" && echo "$sortie" | grep -q "^- suite du passage" && ! echo "$sortie" | grep -q "remplissage 5" && ! echo "$sortie" | grep -q "^- Tri" && echo "$sortie" | grep -q "^… (l. 97)"'
+  verifier "composant, règles d usage, tokens des seules tables de tokens" 'echo "$sortie" | grep -q "^### C-001 — Liste" && ! echo "$sortie" | grep -q "C-002" && echo "$sortie" | grep -q "^- tokens seulement" && echo "$sortie" | grep -q "^7: | \`--ink-muted\`" && ! echo "$sortie" | grep -q "accent |" && ! echo "$sortie" | grep -q "4,6"'
+  verifier "maquettes : dernière version de la vue, page du design system de la REQ seule" 'echo "$sortie" | grep -qx "project/factory/maquettes/V-001-v2-vide.png" && ! echo "$sortie" | grep -qx "project/factory/maquettes/V-001-vide.png" && echo "$sortie" | grep -qx "project/factory/maquettes/design-system-REQ-001.png" && ! echo "$sortie" | grep -qx "project/factory/maquettes/design-system-REQ-050.png"'
+  verifier "carte : lignes de la REQ et des fichiers (dossier compris), pas REQ-0011" 'echo "$sortie" | grep -q "^2: - srv/ — serveur" && echo "$sortie" | grep -q "^3: - web/b.ts" && echo "$sortie" | grep -q "^6: - REQ-001 " && ! echo "$sortie" | grep -q "t.sh — tests" && ! echo "$sortie" | grep -q "REQ-0011"'
+  lancer "$X/contexte.sh" REQ-002
+  verifier "REQ : vues qui la citent dans leur ligne REQ:, sans tâche" '[ $code = 0 ] && echo "$sortie" | grep -q "^### REQ-002 — tri" && echo "$sortie" | grep -q "· V-001 · " && echo "$sortie" | grep -q "^### V-002 — Autre" && ! echo "$sortie" | grep -q "^=== plan.md"'
+  lancer "$X/contexte.sh" REQ-007
+  verifier "REQ dans un intervalle « REQ-005 à REQ-009 » : vue trouvée" 'echo "$sortie" | grep -q "^### V-003 — Plage" && ! echo "$sortie" | grep -q "V-002 — Autre"'
+  lancer "$X/contexte.sh" T-003
+  verifier "tâche sans design : ni vue ni maquette, carte sans ligne signalée" '[ $code = 0 ] && ! echo "$sortie" | grep -q "design.md" && echo "$sortie" | grep -q "aucune ligne"'
+  lancer "$X/contexte.sh" T-999; verifier "tâche absente : erreur" '[ $code = 2 ]'
+  lancer "$X/contexte.sh"; verifier "sans argument : erreur" '[ $code = 2 ]'
 fi
 
 if t commit; then projet cm
@@ -140,6 +173,10 @@ if t compteur; then projet co
   "$X/compteur.sh" T-002 corrections +1 >/dev/null; "$X/compteur.sh" T-002 corrections +1 >/dev/null
   lancer "$X/compteur.sh" T-002 corrections +1
   verifier "limite dépassée à 3" '[ $code = 1 ] && grep -A2 "T-002" project/factory/plan.md | grep -q "Corrections: 3"'
+  verifier "une seule ligne Corrections" '[ "$(grep -c "^Corrections: " project/factory/plan.md)" = 1 ]'
+  awk '{print} /^### T-003 /{print "Statut: à-faire"; print "Relances: 1"; print "Relances: 1"; getline}' project/factory/plan.md >p.tmp && mv p.tmp project/factory/plan.md
+  "$X/compteur.sh" T-003 relances +1 >/dev/null
+  verifier "doublons anciens retirés" '[ "$(bloc() { awk "/^### T-003 /{e=1} e" project/factory/plan.md; }; bloc | grep -c "^Relances: 2")" = 1 ] && ! grep -q "^Relances: 1" project/factory/plan.md'
   lancer "$X/compteur.sh" allègement; verifier "allègement à faire" '[ "$sortie" = à-faire ]'
   "$X/compteur.sh" allègement fait >/dev/null; "$X/compteur.sh" allègement fait >/dev/null
   verifier "allègement fait, une seule ligne" '[ "$(grep -c "^Allègement de la suite" project/factory/plan.md)" = 1 ]'
@@ -418,6 +455,15 @@ if t couts; then projet sc
   verifier "nouvelle commande : coûts repartis de zéro, usage antérieur écarté" 'cout | grep -q "\"appels\": 0," && [ ! -s project/factory/suivis/.usage.tsv ]'
   lancer env CLAUDE_CONFIG_DIR="$TMP/vide" CLAUDE_CODE_SESSION_ID= "$X/suivi.sh" message info "sans session"
   verifier "sans session ni transcription : suivi écrit, coût nul" '[ $code = 0 ] && cout | grep -q "\"appels\": 0," && valide'
+  # improve : design s'ouvre pendant specifier, qui reprend après lui ; aucun appel compté deux fois
+  s 10:05 étape specifier en-cours
+  ligne 2026-01-01T10:05:30.000Z m7 claude-opus-5-5 standard 1000000 0 0 0 0 >>"$T1"   # specifier : 4 $
+  s 10:06 étape design en-cours
+  ligne 2026-01-01T10:06:30.000Z m8 claude-opus-5-5 standard 500000 0 0 0 0 >>"$T1"    # design : 2 $
+  s 10:07 étape design fait
+  ligne 2026-01-01T10:07:30.000Z m9 claude-opus-5-5 standard 250000 0 0 0 0 >>"$T1"    # specifier : 1 $
+  s 10:08 étape specifier fait
+  verifier "étapes imbriquées : chaque appel dans une seule étape, somme = commande" 'etape specifier | grep -q "\"cout\": {\"appels\": 2, .*\"usd\": 5.0000" && etape design | grep -q "\"cout\": {\"appels\": 1, .*\"usd\": 2.0000" && cout | grep -q "\"appels\": 3, .*\"usd\": 7.0000"'
 fi
 
 if t contrastes; then

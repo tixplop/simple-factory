@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Contrôles mécaniques d'une tâche, avant la relecture : ce qu'un grep suffit à prouver.
-# Usage : verifier-tache.sh T-nnn
+# Usage : verifier-tache.sh T-nnn [--auto]
+#   --auto : auto-contrôle du developer avant son test de tâche : tout sauf le test tracé, sans toucher au suivi.
 # - le test de tâche tracé (last-test.log) est vert et porte l'empreinte du diff actuel ;
 # - chaque AC de la tâche (ligne Tests:, sinon les AC de ses REQ) a un test dont le nom contient REQnnn_ACk ;
 # - CARTE.md existe, fait 150 lignes au plus, cite chaque fichier de code ajouté ou renommé (ou son dossier),
@@ -10,16 +11,18 @@
 D=$(cd "$(dirname "$0")" && pwd); . "$D/lib.sh"
 exiger_produit
 set -f
-T=${1:-}; [ -n "$T" ] || erreur "usage : verifier-tache.sh T-nnn"
+T=${1:-}; [ -n "$T" ] || erreur "usage : verifier-tache.sh T-nnn [--auto]"
+AUTO=; [ "${2:-}" = --auto ] && AUTO=1
 [ -n "$(bloc_tache "$T")" ] || erreur "tâche $T absente de $PLAN"
-suivi tâche "$T" contrôles
+[ -n "$AUTO" ] || suivi tâche "$T" contrôles
 n=0
 defaut() { echo "DÉFAUT: $*"; n=$((n + 1)); }
 
 # Test de tâche
 L=$F/last-test.log
 e=$(empreinte)
-if [ ! -f "$L" ]; then defaut "aucun test de tâche tracé ($L absent) : lance test-tache.sh"
+if [ -n "$AUTO" ]; then :
+elif [ ! -f "$L" ]; then defaut "aucun test de tâche tracé ($L absent) : lance test-tache.sh"
 else
   h=$(head -1 "$L")
   [ "$(echo "$h" | cut -d' ' -f2)" = "$e" ] || defaut "le test de tâche tracé ne couvre pas le diff actuel (empreinte $(echo "$h" | cut -d' ' -f2) tracée, $e actuelle) : du code a changé depuis, relance test-tache.sh"

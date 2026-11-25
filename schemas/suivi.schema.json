@@ -74,7 +74,7 @@
         "detail": { "type": "string", "description": "Qui fait quoi, ou la cause d'un blocage ou d'un échec." },
         "debut": { "$ref": "#/$defs/dateOuNull" },
         "fin": { "$ref": "#/$defs/dateOuNull" },
-        "cout": { "$ref": "#/$defs/cout", "description": "Appels faits entre le début et la fin de l'étape, tâches comprises." }
+        "cout": { "$ref": "#/$defs/cout", "description": "Appels faits entre le début et la fin de l'étape, tâches comprises. Un appel ne compte que pour une étape : la plus récemment ouverte de celles en cours à son heure (une étape ouverte pendant une autre lui prend ses appels). La somme des étapes est le coût de la commande." }
       }
     },
     "tache": {
