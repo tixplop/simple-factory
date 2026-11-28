@@ -7,16 +7,26 @@
 #                                    system, les tokens cités, les maquettes citées, les lignes de CARTE.md
 #                                    qui la concernent (ses REQ, ses Fichiers: ou leur dossier)
 #         contexte.sh REQ-nnn […]    ces REQ, les DEC citées, les vues de design.md dont la ligne REQ: les cite,
-#                                    les composants de ces vues, règles d'usage, tokens, maquettes, CARTE.md
+#                                    les composants de ces vues, règles d'usage, tokens, maquettes, CARTE.md ;
+#                                    un composant qui ne cite aucune de ces REQ n'est donné qu'en résumé
+#                                    (titre et 3 premières lignes)
+#         contexte.sh --bref REQ-nnn […]  pour planifier : les REQ, les DEC citées, l'en-tête des vues qui les
+#                                    citent (But/REQ, Composants, Maquette), le titre de leurs composants, CARTE.md
 # Une section de plus de 80 lignes ou 12 000 caractères ne garde que son début et les passages qui citent les REQ
 # visées (avec la ligne d'introduction qui les précède et la suite du passage) ; chaque coupure donne le numéro
 # de ligne où reprendre la lecture. Maquettes : seules celles qui existent, et la dernière version de chaque vue.
+# Mode REQ : au-delà de 25 000 caractères en tout, les vues, puis les composants qui citent les REQ, ne gardent que
+# les lignes qui les citent (coupées à 600 caractères), et les lignes de la carte sont coupées à 400 (« réduit au
+# budget » sur la ligne FIN:). Le texte des REQ n'est jamais réduit.
 # N'écrit rien. Codes : 0 · 2 erreur d'usage.
 D=$(cd "$(dirname "$0")" && pwd); . "$D/lib.sh"
 set -f
 MAX=80 MAXC=12000 # au-delà de 80 lignes ou de 12 000 caractères, une section est réduite
+MAXT=${CONTEXTE_MAXT:-25000} # mode REQ : budget de toute la sortie, en caractères
+BREF=0; [ "${1:-}" = --bref ] && { BREF=1; shift; }
+SMODE= # mode de section() : vide (règle ci-dessus), resume, titre, entete, cites
 DES=$F/design.md DS=$F/design-system.md DEC=$F/decisions.md
-[ -n "${1:-}" ] || erreur "usage : contexte.sh T-nnn | REQ-nnn [REQ-nnn…]"
+[ -n "${1:-}" ] || erreur "usage : contexte.sh [--bref] T-nnn | REQ-nnn [REQ-nnn…]"
 SORTIE=
 
 # emettre <texte> : ajoute à la sortie (gardée pour y relever les DEC, composants, tokens et maquettes cités).
@@ -27,32 +37,55 @@ uniques() { grep -oE -- "$1" | awk '!v[$0]++'; }
 ids() { grep -oE -- "(^|[^A-Za-z0-9])$1-[0-9]+" | sed "s/^.*\($1-\)/\1/" | awk '!v[$0]++'; }
 
 # section <fichier> <id> : la section « ### <id> … » (ou « ## <id> »), jusqu'au titre de même niveau ou plus haut.
-# Longue : début et passages qui citent $RQ. Vide si absente.
+# Longue : début et passages qui citent $RQ. Vide si absente. $SMODE : resume (titre et 3 premières lignes, si
+# la section ne cite aucune REQ visée), titre (titre seul), entete (titre et lignes But:/REQ:, Composants:,
+# Maquette:), cites (passages qui citent les REQ, sans le début, dès 3 000 caractères, lignes coupées à 600
+# caractères), resume-cites (resume, mais cites pour une section qui cite une REQ visée).
 section() {
   [ -f "$1" ] || return 0
-  awk -v t="$2" -v rq="$RQ" -v max=$MAX -v maxc=$MAXC -v fic="$1" '
+  awk -v t="$2" -v rq="$RQ" -v max=$MAX -v maxc=$MAXC -v fic="$1" -v mode="$SMODE" '
     function niv(l) { return match(l, /^#+ /) ? RLENGTH - 1 : 0 }
+    function court(l) { return length(l) > 300 ? substr(l, 1, 300) " …" : l }
     !e && (index($0, "### " t " ") == 1 || $0 == "### " t || index($0, "## " t " ") == 1 || $0 == "## " t) { e = 1; nv = niv($0); a = NR; n = 0 }
     e && NR > a && niv($0) && niv($0) <= nv { exit }
     e { L[++n] = $0; nc += length($0) }
     END {
       if (!e) exit
       b = a + n - 1
+      cite = "(" rq ")([^0-9]|$)"; rqs = rq; gsub(/\|/, ", ", rqs)
+      cites = 0; if (rq != "") for (i = 2; i <= n; i++) if (L[i] ~ cite) cites++
+      if (mode == "resume-cites") mode = cites ? "cites" : "resume"
+      if (mode == "titre") { x = L[1]; sub(/^#+ /, "", x); print "=== " fic " · " x " · l. " a "-" b " (titre seul)"; exit }
+      if (mode == "entete" || (mode == "resume" && !cites)) {
+        print "=== " fic " · " t " · l. " a "-" b " (" (mode == "entete" ? "en-tête seulement" : "résumé : ne cite pas " rqs) " ; le reste se lit aux lignes indiquées)"
+        print L[1]; k = 0
+        for (i = 2; i <= n; i++) {
+          if (mode == "entete" && (L[i] ~ /^(But|Composants|Maquettes?)[ \t]*:/ || (i <= 5 && index(L[i], "REQ:")))) print court(L[i])
+          else if (mode == "resume" && L[i] != "" && k < 3) { print court(L[i]); k++ }
+        }
+        if (n > 1) print "… (suite : l. " a + 1 "-" b ")"
+        exit
+      }
+      if (mode == "cites") maxc = 3000
       if (n <= max && nc <= maxc) { print "=== " fic " · " t " · l. " a "-" b; for (i = 1; i <= n; i++) print L[i]; exit }
-      for (i = 1; i <= 4 && i <= n; i++) G[i] = 1
-      m = 0; cite = "(" rq ")([^0-9]|$)"; rqs = rq; gsub(/\|/, ", ", rqs)
+      for (i = 1; i <= (mode == "cites" ? 1 : 4) && i <= n; i++) G[i] = 1
+      if (mode == "cites" && n >= 2 && L[2] ~ /^But/) G[2] = 1
+      m = 0
       if (rq != "") for (i = 5; i <= n; i++) if (L[i] ~ cite) {
         G[i] = 1; m++
         for (j = i - 1; j > 4; j--) if (L[j] != "") { if (L[j] ~ /:[ \t]*$/ && length(L[j]) < 160) G[j] = 1; break }
         # ligne qui annonce une liste (« … : », ou paragraphe suivi de puces) : toute la liste ;
         # sinon 5 lignes au plus, sans autre REQ
-        if (L[i] ~ /:[ \t]*$/ || (L[i] !~ /^[ \t]*[-*] / && L[i + 1] ~ /^[ \t]*[-*] /)) { for (j = i + 1; j <= n && j <= i + 40 && L[j] != "" && niv(L[j]) == 0; j++) G[j] = 1 }
-        else for (j = i + 1; j <= n && j <= i + 5 && L[j] != "" && L[j] !~ /REQ-[0-9]/ && niv(L[j]) == 0; j++) G[j] = 1
+        # (cites : 2 lignes au plus)
+        if (L[i] ~ /:[ \t]*$/ || (L[i] !~ /^[ \t]*[-*] / && L[i + 1] ~ /^[ \t]*[-*] /)) { for (j = i + 1; j <= n && j <= i + (mode == "cites" ? 2 : 40) && L[j] != "" && niv(L[j]) == 0; j++) G[j] = 1 }
+        else for (j = i + 1; j <= n && j <= i + (mode == "cites" ? 2 : 5) && L[j] != "" && L[j] !~ /REQ-[0-9]/ && niv(L[j]) == 0; j++) G[j] = 1
       }
-      if (!m) { c = 0; for (i = 1; i <= n && (i <= 4 || (i <= max && c + length(L[i]) <= maxc * 0.6)); i++) { G[i] = 1; c += length(L[i]) } }
+      if (!m && mode != "cites") { c = 0; for (i = 1; i <= n && (i <= 4 || (i <= max && c + length(L[i]) <= maxc * 0.6)); i++) { G[i] = 1; c += length(L[i]) } }
       print "=== " fic " · " t " · l. " a "-" b " (" n " lignes : " (m ? "début et passages qui citent " rqs : "début seulement") " ; le reste se lit aux lignes indiquées)"
       p = 0
-      for (i = 1; i <= n; i++) if (G[i]) { if (p && i > p + 1) print "… (l. " a + i - 1 ")"; print L[i]; p = i }
+      for (i = 1; i <= n; i++) if (G[i]) {
+        if (p && i > p + 1) print "… (l. " a + i - 1 ")"
+        print (mode == "cites" && length(L[i]) > 600 ? substr(L[i], 1, 600) " … (ligne coupée : l. " a + i - 1 ")" : L[i]); p = i }
       if (p < n) print "… (suite : l. " a + p "-" b ")"
     }' "$1"
 }
@@ -67,7 +100,7 @@ bloc() {
 carte() {
   C=$S/CARTE.md
   [ -n "$S" ] && [ -f "$C" ] || { emettre "=== CARTE.md : absente"; return; }
-  l=$(awk -v rq="$RQ" -v fs="$FICHIERS" '
+  l=$(awk -v rq="$RQ" -v fs="$FICHIERS" -v coupe="${CARTE_COUPE:-0}" '
     BEGIN { nf = split(fs, P, " ") }
     function couvre(c,   i, d) {
       sub(/^\.\//, "", c); d = c; sub(/\/$/, "", d)
@@ -75,7 +108,7 @@ carte() {
       return 0
     }
     { c = $0; if (c !~ /^- /) next; c = substr(c, 3); sub(/ — .*/, "", c); gsub(/`/, "", c)
-      if ((rq != "" && $0 ~ ("(" rq ")([^0-9]|$)")) || (c != "" && couvre(c))) print NR ": " $0 }' "$C")
+      if ((rq != "" && $0 ~ ("(" rq ")([^0-9]|$)")) || (c != "" && couvre(c))) print NR ": " (coupe && length($0) > coupe ? substr($0, 1, coupe) " …" : $0) }' "$C")
   emettre "=== CARTE.md · lignes qui concernent $CIBLE ($(wc -l <"$C" | tr -d ' ') lignes en tout : $C)"
   [ -n "$l" ] && emettre "$l" || emettre "(aucune ligne : la tâche crée la fonctionnalité, ajoute-la)"
 }
@@ -111,6 +144,32 @@ design_commun() {
 
 decs() { for d in $(printf '%s' "$SORTIE" | ids DEC); do bloc "$DEC" "$d"; done; }
 
+# Mode REQ : toute la sortie, vues en $VMODE et composants en $CMODE (appelé dans un sous-shell, une fois par passe).
+contexte_req() {
+  SORTIE=
+  for r in $reqs; do bloc "$SPEC" "$r"; done
+  decs
+  if [ -f "$DES" ]; then
+    # vues dont la ligne REQ: (5 premières lignes) cite une REQ visée, intervalles compris (« REQ-011 à REQ-021 »)
+    vues=$(awk -v rq="$RQ" '
+      BEGIN { nr = split(rq, R, "|"); for (i = 1; i <= nr; i++) R[i] = substr(R[i], 5) + 0 }
+      function vise(l,   x, a, b, i) {
+        while (match(l, /REQ-[0-9]+( à REQ-[0-9]+)?/)) {
+          x = substr(l, RSTART, RLENGTH); l = substr(l, RSTART + RLENGTH)
+          a = substr(x, 5) + 0; b = a; if (index(x, " à ")) b = substr(x, index(x, " à ") + length(" à REQ-")) + 0
+          for (i = 1; i <= nr; i++) if (R[i] >= a && R[i] <= b) return 1
+        }
+        return 0 }
+      /^### V-[0-9]+/ { v = $2; k = 0; next } /^#/ { v = "" }
+      v && ++k <= 5 && /REQ:/ && vise(substr($0, index($0, "REQ:"))) { print v; v = "" }' "$DES")
+    VUES=$(echo $vues)
+    SMODE=$VMODE; for v in $VUES; do bloc "$DES" "$v"; done
+    SMODE=$CMODE; for c in $(printf '%s' "$SORTIE" | ids C); do bloc "$DS" "$c" "$DES"; done
+    SMODE=; [ $BREF = 1 ] || design_commun
+  fi
+  carte
+}
+
 case "$1" in
   T-[0-9]*)
     exiger_produit; T=$1; CIBLE=$T
@@ -137,27 +196,20 @@ case "$1" in
   REQ-[0-9]*)
     S=$(produit); reqs=$(printf '%s\n' "$@" | ids REQ); CIBLE=$(echo $reqs | sed 's/ /, /g')
     RQ=$(printf '%s\n' $reqs | paste -sd'|' -); FICHIERS=
-    for r in $reqs; do bloc "$SPEC" "$r"; done
-    decs
-    if [ -f "$DES" ]; then
-      # vues dont la ligne REQ: (5 premières lignes) cite une REQ visée, intervalles compris (« REQ-011 à REQ-021 »)
-      vues=$(awk -v rq="$RQ" '
-        BEGIN { nr = split(rq, R, "|"); for (i = 1; i <= nr; i++) R[i] = substr(R[i], 5) + 0 }
-        function vise(l,   x, a, b, i) {
-          while (match(l, /REQ-[0-9]+( à REQ-[0-9]+)?/)) {
-            x = substr(l, RSTART, RLENGTH); l = substr(l, RSTART + RLENGTH)
-            a = substr(x, 5) + 0; b = a; if (index(x, " à ")) b = substr(x, index(x, " à ") + length(" à REQ-")) + 0
-            for (i = 1; i <= nr; i++) if (R[i] >= a && R[i] <= b) return 1
-          }
-          return 0 }
-        /^### V-[0-9]+/ { v = $2; k = 0; next } /^#/ { v = "" }
-        v && ++k <= 5 && /REQ:/ && vise(substr($0, index($0, "REQ:"))) { print v; v = "" }' "$DES")
-      VUES=$(echo $vues)
-      for v in $VUES; do bloc "$DES" "$v"; done
-      for c in $(printf '%s' "$SORTIE" | ids C); do bloc "$DS" "$c" "$DES"; done
-      design_commun
-    fi
-    carte ;;
-  *) erreur "usage : contexte.sh T-nnn | REQ-nnn [REQ-nnn…]" ;;
+    # Passes de plus en plus brèves, jusqu'à tenir dans le budget (la dernière est gardée telle quelle).
+    # (--bref : une seule passe ; les REQ elles-mêmes ne se réduisent pas.)
+    if [ $BREF = 1 ]; then passes="entete:titre"; else passes="-:resume cites:resume cites:resume-cites"; fi
+    reduit=
+    for p in $passes; do
+      VMODE=${p%%:*}; [ "$VMODE" = - ] && VMODE=; CMODE=${p#*:}
+      CARTE_COUPE=0; [ "$VMODE" = cites ] || [ $BREF = 1 ] && CARTE_COUPE=400
+      out=$(contexte_req)
+      [ ${#out} -le "$MAXT" ] && break
+      reduit=" · réduit au budget ($MAXT caractères)"
+    done
+    printf '%s\n' "$out"
+    echo "FIN: $(printf '%s\n' "$out" | wc -l | tr -d ' ') lignes$reduit · ne relis pas ces sections dans leurs fichiers"
+    exit 0 ;;
+  *) erreur "usage : contexte.sh [--bref] T-nnn | REQ-nnn [REQ-nnn…]" ;;
 esac
 echo "FIN: $(printf '%s' "$SORTIE" | wc -l | tr -d ' ') lignes · ne relis pas ces sections dans leurs fichiers"

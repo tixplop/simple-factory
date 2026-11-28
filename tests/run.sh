@@ -145,6 +145,18 @@ if t contexte; then projet cx
   verifier "REQ dans un intervalle « REQ-005 à REQ-009 » : vue trouvée" 'echo "$sortie" | grep -q "^### V-003 — Plage" && ! echo "$sortie" | grep -q "V-002 — Autre"'
   lancer "$X/contexte.sh" T-003
   verifier "tâche sans design : ni vue ni maquette, carte sans ligne signalée" '[ $code = 0 ] && ! echo "$sortie" | grep -q "design.md" && echo "$sortie" | grep -q "aucune ligne"'
+  # Composants en mode REQ : en entier s'ils citent la REQ, sinon en résumé ; --bref ; budget.
+  { echo "### C-003 — Cité"; echo "Rôle : cite REQ-002"; for i in 1 2 3 4 5; do echo "détail $i"; done
+    echo "### C-004 — Générique"; echo "Rôle : bouton"; echo "API : x"; echo "États : repos"; echo "détail caché"; } >>project/factory/design-system.md
+  sed -i 's/^But: autre · REQ: REQ-002$/But: autre · REQ: REQ-002\nComposants : C-003, C-004\nMaquette : `maquettes\/V-002.png`\nTexte de la vue/' project/factory/design.md
+  lancer "$X/contexte.sh" REQ-002
+  verifier "REQ : composant qui cite la REQ en entier, les autres en résumé (titre et 3 lignes, suite numérotée)" '[ $code = 0 ] && echo "$sortie" | grep -q "^détail 5" && echo "$sortie" | grep -q "C-004 · l. [0-9]*-[0-9]* (résumé : ne cite pas REQ-002" && echo "$sortie" | grep -q "^États : repos" && ! echo "$sortie" | grep -q "détail caché" && echo "$sortie" | grep -q "^… (suite : l. " && ! echo "$sortie" | grep -q "réduit au budget"'
+  lancer "$X/contexte.sh" --bref REQ-002
+  verifier "--bref : REQ, en-tête des vues, titre des composants, carte ; ni règles d usage, ni tokens, ni maquettes" '[ $code = 0 ] && echo "$sortie" | grep -q "^### REQ-002 — tri" && echo "$sortie" | grep -q "^Composants : C-003, C-004" && ! echo "$sortie" | grep -q "^Texte de la vue" && echo "$sortie" | grep -q "C-003 — Cité · l. [0-9]*-[0-9]* (titre seul)" && ! echo "$sortie" | grep -q "^détail 1" && ! echo "$sortie" | grep -q "Règles d" && ! echo "$sortie" | grep -q "tokens cités" && ! echo "$sortie" | grep -q "Maquettes citées" && echo "$sortie" | grep -q "^=== CARTE.md"'
+  lancer "$X/contexte.sh" T-002
+  verifier "tâche : composants de Design: toujours en entier" 'echo "$sortie" | grep -q "^### C-001 — Liste" && ! echo "$sortie" | grep -q "résumé"'
+  lancer env CONTEXTE_MAXT=900 "$X/contexte.sh" REQ-001
+  verifier "budget dépassé : vue réduite aux passages cités, sans le début, et signalé" '[ $code = 0 ] && echo "$sortie" | grep -q "^- Recherche vide (REQ-001)" && ! echo "$sortie" | grep -q "^Contenu" && echo "$sortie" | grep -q "^### REQ-001 — recherche" && echo "$sortie" | grep -q "^FIN: .*réduit au budget (900 caractères)"'
   lancer "$X/contexte.sh" T-999; verifier "tâche absente : erreur" '[ $code = 2 ]'
   lancer "$X/contexte.sh"; verifier "sans argument : erreur" '[ $code = 2 ]'
 fi
@@ -477,7 +489,14 @@ if t maquette; then
   printf '<!doctype html><html lang="fr"><body style="margin:0"><div style="width:1500px">x</div></body></html>' >"$TMP/m.html"
   lancer "$X/rendre-maquette.sh" "$TMP/m.html" "$TMP/m.png" 390x844
   if [ $code = 2 ]; then echo "  (Playwright absent : rendu non testé)"
-  else verifier "rendu et débordement" '[ $code = 0 ] && [ -s "$TMP/m.png" ] && echo "$sortie" | grep -q "DÉBORDEMENT HORIZONTAL: 1110 px"'; fi
+  else verifier "rendu et débordement" '[ $code = 0 ] && [ -s "$TMP/m.png" ] && echo "$sortie" | grep -q "DÉBORDEMENT HORIZONTAL: 1110 px"'
+    printf '<!doctype html><html lang="fr"><body>y</body></html>' >"$TMP/n.html"
+    lancer "$X/rendre-maquette.sh" "$TMP/m.html" "$TMP/m2.png" + "$TMP/n.html" "$TMP/n.png" 1280x800 sombre
+    verifier "deux pages en un appel : une ligne RENDU: chacune, débordement de la seule première" '[ $code = 0 ] && [ -s "$TMP/m2.png" ] && [ -s "$TMP/n.png" ] && [ "$(echo "$sortie" | grep -c "^RENDU: ")" = 2 ] && echo "$sortie" | grep -q "n.png (1280x800, sombre" && [ "$(echo "$sortie" | grep -c "DÉBORDEMENT")" = 1 ]'; fi
+  lancer "$X/rendre-maquette.sh" "$TMP/m.html" "$TMP/m3.png" + "$TMP/absente.html" "$TMP/a.png"
+  verifier "page manquante dans le 2e groupe : code 2, rien de rendu" '[ $code = 2 ] && echo "$sortie" | grep -q "page introuvable : $TMP/absente.html" && [ ! -e "$TMP/m3.png" ]'
+  lancer "$X/rendre-maquette.sh" "$TMP/m.html" "$TMP/m3.png" +
+  verifier "« + » final sans page : code 2" '[ $code = 2 ] && echo "$sortie" | grep -q "page introuvable"'
 fi
 
 echo "$ok réussis, $ko échoués"
