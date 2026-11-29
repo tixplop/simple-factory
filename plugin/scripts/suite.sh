@@ -3,11 +3,13 @@
 # en arrière-plan (Bash run_in_background) : la suite peut durer plusieurs minutes.
 # Usage : suite.sh [--forcer]
 # Saute la suite si full-test.log est déjà vert sur HEAD avec un arbre propre (sauf --forcer).
-# Sortie : "SUITE: verte|rouge|déjà verte · durée: <s> s · BUDGET: ok|dépassé", puis la fin du log.
+# Sortie : "SUITE: verte|rouge|déjà verte · durée: <s> s · BUDGET: ok|dépassé (plus de <seuil> s) · cible: <s> s",
+# puis la fin du log. Budget : ligne "- Budget suite: <n> s" de plan.md (300 s par défaut).
 # Code de sortie : celui de la suite ou du lint (124 = limite de temps atteinte), 2 = erreur d'usage.
 D=$(cd "$(dirname "$0")" && pwd); . "$D/lib.sh"
 exiger_produit
-BUDGET=330 # s : budget de 300 s, plus une marge pour ne pas alléger à chaque évolution
+BUDGET=$(seuil_s) # s : budget du projet (Budget suite:, 300 s par défaut), plus une marge pour ne pas alléger à chaque évolution
+CIBLE=$(cible_s)
 L=$F/full-test.log
 
 git -C "$S" rev-parse -q --verify HEAD >/dev/null || erreur "le dépôt $S n'a aucun commit"
@@ -16,7 +18,7 @@ arbre=propre; [ -z "$(git -C "$S" status --porcelain)" ] || arbre=modifié
 
 verdict() { # durée, résultat
   b=ok; [ "$1" -le $BUDGET ] || b="dépassé (plus de $BUDGET s)"
-  echo "SUITE: $2 · durée: $1 s · BUDGET: $b"
+  echo "SUITE: $2 · durée: $1 s · BUDGET: $b · cible: $CIBLE s"
   case "$2" in rouge*) suivi message erreur "suite complète $2 sur $h ($1 s)" ;; *) suivi message info "suite complète $2 sur $h ($1 s)" ;; esac
   [ "$b" = ok ] || suivi message alerte "budget de la suite dépassé : $1 s (plus de $BUDGET s)"
 }

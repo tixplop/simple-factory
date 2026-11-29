@@ -61,6 +61,12 @@ zones() {
 
 limite_go() { l=$(sed -n 's/.*Limite données de test: *\([0-9]*\) Go.*/\1/p' "$PLAN" 2>/dev/null | head -1); echo "${l:-3}"; }
 
+# Budget de la suite complète, en secondes (ligne "- Budget suite: <n> s" de plan.md, 300 par défaut).
+# L'allègement se déclenche au-delà du seuil (budget + 10 %) et vise la cible (80 % du budget).
+budget_s() { b=$(sed -n 's/^- Budget suite: *\([0-9][0-9]*\) s.*/\1/p' "$PLAN" 2>/dev/null | head -1); echo "${b:-300}"; }
+seuil_s() { echo $(($(budget_s) * 11 / 10)); }
+cible_s() { echo $(($(budget_s) * 8 / 10)); }
+
 # Enveloppe une commande sans limite de temps.
 limiter() {
   case "$1" in

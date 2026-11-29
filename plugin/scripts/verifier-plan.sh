@@ -29,6 +29,11 @@ done < <(lignes_commandes)
 s=$(commande test | sed -n 's/.*timeout -k [0-9]* \([0-9]*\).*/\1/p')
 [ -z "$s" ] || [ "$s" -le 540 ] || defaut "test : limite de $s s, au-delà de 540 s (on allège la suite, on ne relève pas la limite)"
 grep -q '^- Limite données de test: *[0-9]* Go' "$PLAN" || defaut "ligne « - Limite données de test: <n> Go » absente des commandes"
+if grep -q '^- Budget suite:' "$PLAN"; then
+  b=$(sed -n 's/^- Budget suite: *\([0-9][0-9]*\) s *$/\1/p' "$PLAN" | head -1)
+  if [ -z "$b" ]; then defaut "ligne Budget suite: illisible (- Budget suite: <n> s)"
+  elif [ "$b" -gt 490 ]; then defaut "Budget suite: $b s, au-delà de 490 s (le seuil d'allègement doit tenir sous la limite de 540 s)"; fi
+fi
 
 # Tâches
 ids=$(taches | cut -f1)

@@ -202,6 +202,13 @@ if t suite; then projet su
   echo tout >demo/ECHEC
   lancer "$X/suite.sh" --forcer
   verifier "rouge : pas de lint" '[ $code = 1 ] && echo "$sortie" | grep -q "SUITE: rouge" && [ "$(tail -1 demo/.trace)" = tout ]'
+  rm demo/ECHEC; "$X/suite.sh" --forcer >/dev/null
+  sed -i '1s/durée: [0-9]* s/durée: 340 s/' project/factory/full-test.log
+  lancer "$X/suite.sh"
+  verifier "budget par défaut : 340 s au-delà de 330 s, cible 240 s" 'echo "$sortie" | grep -q "BUDGET: dépassé (plus de 330 s) · cible: 240 s"'
+  sed -i 's/^- Limite données de test: 3 Go/&\n- Budget suite: 400 s/' project/factory/plan.md
+  lancer "$X/suite.sh"
+  verifier "budget du projet : 340 s sous 440 s, cible 320 s" 'echo "$sortie" | grep -q "BUDGET: ok · cible: 320 s"'
 fi
 
 if t etat; then projet et
@@ -220,6 +227,12 @@ if t verifier-plan; then projet vp
   printf 'Tests: AC-002-1 unitaire\n' >>project/factory/plan.md
   lancer "$X/verifier-plan.sh"
   verifier "plan conforme" '[ $code = 0 ]'
+  printf '%s\n' '/^- Limite données de test/a\' '- Budget suite: 600 s' >"$TMP/sed"; sed -i -f "$TMP/sed" project/factory/plan.md
+  lancer "$X/verifier-plan.sh"
+  verifier "budget au-delà de 490 s refusé" '[ $code = 1 ] && echo "$sortie" | grep -q "Budget suite: 600 s, au-delà de 490 s"'
+  sed -i 's/^- Budget suite: 600 s/- Budget suite: 450 s/' project/factory/plan.md
+  lancer "$X/verifier-plan.sh"
+  verifier "budget de 450 s accepté" '[ $code = 0 ]'
   printf '\n### REQ-003 — export\nStatut: active\n- AC-004-1: mauvais numéro\n' >>project/factory/spec.md
   lancer "$X/verifier-plan.sh"
   verifier "REQ non couverte, AC mal numéroté" '[ $code = 1 ] && echo "$sortie" | grep -q "REQ-003 active mais couverte par aucune" && echo "$sortie" | grep -q "AC-004-1 sous REQ-003"'
