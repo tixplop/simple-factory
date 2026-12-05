@@ -1,6 +1,5 @@
 ---
 name: build
-model: sonnet
 description: Construit de façon autonome un produit à partir de spécifications (project/specs/ ou chemin donné) - exigences, stack proposée et tranchée par l'humain, design UX/UI si le produit a une interface, plan en tâches, tests d'abord, relecture indépendante, livraison v0.1.0 taguée dans <slug-projet>/. Reprend une construction interrompue. Pas pour faire évoluer un produit livré (→ factory:improve).
 argument-hint: "[chemin des specs, défaut project/specs/]"
 ---
@@ -88,7 +87,7 @@ Si le rapport signale `STACK À VALIDER` ou `DONNÉES À ARBITRER` : lis ces seu
 D'abord la version : `bash <scripts>/version.sh aligner` écrit `0.1.0` dans les manifestes du produit (`package.json`, `Cargo.toml`, `pyproject.toml`, `pubspec.yaml` et leurs fichiers de verrouillage), à la place de la version mise par le squelette, et commite `chore(version)`. Les tâches n'ont passé que leur test de tâche : la suite complète tourne ici. `bash <scripts>/suite.sh`, avec Bash `run_in_background: true` : attends sa notification, sans sonder. Le script ne relance rien si la suite et le lint sont déjà verts sur HEAD (`déjà verte`) ; sa première ligne donne `SUITE:`, la durée, `BUDGET:` et la cible d'allègement.
 Rouge : traite l'échec comme une tâche de correction (une passe de la boucle, `developer`, `Note: corriger : <tests en échec>`, commit avec `bash <scripts>/commit-tache.sh - fix "<sujet>"`), puis réessaie une fois ; toujours rouge, ne tague pas et signale-le.
 
-**Budget** : `BUDGET: dépassé` et `bash <scripts>/compteur.sh allègement` qui répond `à-faire` : `architect`, `Mode: évolution`, `Note: alléger la suite : <durée> s, cible <cible> s` (durée et cible lues sur la ligne `SUITE:`), puis `bash <scripts>/compteur.sh allègement fait`, la boucle (étape 4) sur sa tâche, et de nouveau la suite complète. Déjà `fait`, ou toujours au-delà : continue et signale-le dans le rapport. `BUDGET: au palier` : la suite dépasse le budget, mais pas de plus de 10 % sa durée après le dernier allègement (le script la note) ; pas d'allègement, dis-le en une ligne dans le rapport.
+**Budget** : `BUDGET: dépassé` et `bash <scripts>/compteur.sh allègement` qui répond `à-faire` : `architect`, `Mode: évolution`, `Note: alléger la suite : <durée> s, cible <cible> s` (durée et cible lues sur la ligne `SUITE:`), puis `bash <scripts>/compteur.sh allègement fait`, la boucle (étape 4) sur sa tâche, et de nouveau la suite complète. Déjà `fait`, ou toujours au-delà : continue et signale-le dans le rapport. `BUDGET: non jugé` : la suite est rouge ou coupée par la limite ; seule la correction compte, jamais d'allègement pour elle. `BUDGET: au palier` : la suite dépasse le budget, mais pas de plus de 10 % sa durée après le dernier allègement (le script la note) ; pas d'allègement, dis-le en une ligne dans le rapport.
 
 Vert : `git -C <slug-projet> tag v0.1.0`.
 

@@ -202,6 +202,7 @@ if t suite; then projet su
   echo tout >demo/ECHEC
   lancer "$X/suite.sh" --forcer
   verifier "rouge : pas de lint" '[ $code = 1 ] && echo "$sortie" | grep -q "SUITE: rouge" && [ "$(tail -1 demo/.trace)" = tout ]'
+  verifier "rouge : budget non jugé, jamais d'allègement" 'echo "$sortie" | grep -q "BUDGET: non jugé"'
   rm demo/ECHEC; "$X/suite.sh" --forcer >/dev/null
   sed -i '1s/durée: [0-9]* s/durée: 340 s/' project/factory/full-test.log
   lancer "$X/suite.sh"
@@ -228,6 +229,15 @@ if t suite; then projet su
   sed -i '1s/durée: [0-9]* s/durée: 200 s/' project/factory/full-test.log
   "$X/suite.sh" >/dev/null
   verifier "sous le seuil : palier effacé" '! grep -q "^Palier" project/factory/plan.md'
+fi
+
+if t racine; then projet ra
+  mkdir -p demo/web/src
+  lancer sh -c "cd demo/web/src && bash '$X/commande.sh' lint"
+  verifier "depuis le dépôt produit : racine retrouvée" '[ $code = 0 ] && echo "$sortie" | grep -q "t.sh lint"'
+  mkdir -p autre
+  lancer sh -c "cd autre && bash '$X/commande.sh' lint"
+  verifier "hors du dépôt produit : pas de remontée vers ce plan" '[ $code = 2 ] && echo "$sortie" | grep -q "pas de project/factory/plan.md"'
 fi
 
 if t etat; then projet et

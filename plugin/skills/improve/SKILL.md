@@ -1,6 +1,5 @@
 ---
 name: improve
-model: sonnet
 description: Fait évoluer ou corrige de façon autonome un produit déjà livré à partir de propositions en langage naturel (une phrase suffit, plusieurs séparées par « ; ») - mise à jour de la spec, maquettes et parcours d'exemple soumis à approbation si l'interface change, tests d'abord, relecture indépendante, non-régression. Commite chaque tâche en local, sans taguer ni pousser : la livraison se fait à la demande avec factory:release. Pour ajouter, modifier, corriger. Pas pour la première construction (→ factory:build).
 argument-hint: "<proposition> [; autre…]"
 ---

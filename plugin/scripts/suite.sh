@@ -3,7 +3,7 @@
 # en arrière-plan (Bash run_in_background) : la suite peut durer plusieurs minutes.
 # Usage : suite.sh [--forcer]
 # Saute la suite si full-test.log est déjà vert sur HEAD avec un arbre propre (sauf --forcer).
-# Sortie : "SUITE: verte|rouge|déjà verte · durée: <s> s · BUDGET: ok|au palier (…)|dépassé (plus de <seuil> s) · cible: <s> s",
+# Sortie : "SUITE: verte|rouge|déjà verte · durée: <s> s · BUDGET: ok|au palier (…)|dépassé (plus de <seuil> s)|non jugé (suite rouge) · cible: <s> s",
 # puis la fin du log. Budget : ligne "- Budget suite: <n> s" de plan.md (300 s par défaut).
 # Palier : une suite verte après un allègement (marque "Allègement de la suite: fait") mais encore au-delà du seuil
 # devient le palier ("Palier de la suite: <n> s", en tête de plan.md) ; une suite verte plus rapide l'abaisse,
@@ -20,8 +20,10 @@ h=$(git -C "$S" rev-parse --short HEAD)
 arbre=propre; [ -z "$(git -C "$S" status --porcelain)" ] || arbre=modifié
 
 verdict() { # durée, résultat
-  p=$(palier_s)
-  if [ "$1" -le $BUDGET ]; then b=ok
+  p=$(palier_s); b=
+  case "$2" in rouge*) b="non jugé (suite rouge : corrige d'abord, une suite qui échoue ou bloque n'est pas lente)" ;; esac
+  if [ -n "${b:-}" ]; then :
+  elif [ "$1" -le $BUDGET ]; then b=ok
   elif [ -n "$p" ] && [ "$1" -le $((p * 11 / 10)) ]; then b="au palier ($p s après le dernier allègement, + 10 %) : pas de nouvel allègement"
   else b="dépassé (plus de $BUDGET s)"; fi
   case "$2" in

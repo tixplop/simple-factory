@@ -39,10 +39,8 @@ Une construction interrompue se reprend en relançant la même commande.
 | architect | opus · medium | specs ou proposition → REQ ; propose la stack ; découpe en tâches ; re-planifie une tâche bloquée |
 | ux-designer | opus · high | produits avec interface : design system pour un nouveau produit à UI (tokens, composants, règles d'usage), parcours, vues et leurs états, textes, accessibilité ; ajoute des AC UX testables ; maquettes et design system rendus avec le MCP Playwright (web, mobile, desktop) ; reprend les maquettes approuvées dans l'atelier, et soumet les siennes à ton approbation en évolution |
 | developer | sonnet · medium | une tâche : tests d'abord, puis code (design appliqué via les tokens), jusqu'au vert |
-| reviewer | sonnet · medium, lecture seule | relit le diff à froid : tests réels, conformité, correction, sécurité |
+| reviewer | opus · medium, lecture seule | relit le diff à froid : tests réels, conformité, correction, sécurité |
 | release-reviewer | opus · high, lecture seule sur le code | uniquement via `/factory:review`, hors construction : revue qualité, stabilité, sécurité du produit, rapport par sévérité avec évolutions recommandées dans `project/reviews/` |
-
-L'orchestration (`build`, `improve`, `release`, `review`) tourne sur sonnet (champ `model` du skill) : elle enchaîne des scripts et des agents, sans concevoir. L'atelier `ideate` garde le modèle de ta session.
 
 Conception : architect (spec, stack) → toi (stack) → ux-designer (si interface) → toi (maquettes, parcours d'exemple, design system : en évolution) → architect (plan). Une évolution qui ne change qu'un comportement, vers un écran déjà maquetté, est « légère » : pas de nouvelle maquette, tu approuves les parcours en texte.
 
