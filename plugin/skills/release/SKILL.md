@@ -1,5 +1,6 @@
 ---
 name: release
+model: sonnet
 description: Livre à la demande un produit de la factory - vérifie que tout est commité et que la suite et le lint sont verts, tague la nouvelle version (dernier tag + bump consigné par factory:improve) et pousse la branche et le tag vers le dépôt distant. Lancé explicitement par l'humain, typiquement après un ou plusieurs factory:improve. Ne modifie pas le code.
 argument-hint: "[patch | minor | major | vX.Y.Z] [local]"
 ---

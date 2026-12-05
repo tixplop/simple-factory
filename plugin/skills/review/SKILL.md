@@ -1,5 +1,6 @@
 ---
 name: review
+model: sonnet
 description: Lance à la demande une revue de projet d'un produit de la factory - qualité, stabilité, sécurité - et écrit le rapport par sévérité dans project/reviews/. Périmètre au choix (dépôt entier, depuis un tag) ; par défaut, ce qui n'est pas encore livré, ou tout le dépôt si rien n'a changé depuis le dernier tag. Ne modifie pas le code, ne tague pas.
 argument-hint: "[dépôt entier | <tag> | <tag>..<ref>] [slug]"
 ---

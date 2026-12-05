@@ -66,6 +66,10 @@ limite_go() { l=$(sed -n 's/.*Limite données de test: *\([0-9]*\) Go.*/\1/p' "$
 budget_s() { b=$(sed -n 's/^- Budget suite: *\([0-9][0-9]*\) s.*/\1/p' "$PLAN" 2>/dev/null | head -1); echo "${b:-300}"; }
 seuil_s() { echo $(($(budget_s) * 11 / 10)); }
 cible_s() { echo $(($(budget_s) * 8 / 10)); }
+# Palier : durée de la suite verte après le dernier allègement qui n'a pas ramené la suite sous le seuil
+# (ligne "Palier de la suite: <n> s" de plan.md). Sous palier + 10 %, pas de nouvel allègement : les passes
+# suivantes gagnaient peu, et l'écart venait surtout de la charge de la machine.
+palier_s() { sed -n 's/^Palier de la suite: *\([0-9][0-9]*\) s.*/\1/p' "$PLAN" 2>/dev/null | head -1; }
 
 # Enveloppe une commande sans limite de temps.
 limiter() {

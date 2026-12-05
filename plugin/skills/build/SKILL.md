@@ -1,5 +1,6 @@
 ---
 name: build
+model: sonnet
 description: Construit de façon autonome un produit à partir de spécifications (project/specs/ ou chemin donné) - exigences, stack proposée et tranchée par l'humain, design UX/UI si le produit a une interface, plan en tâches, tests d'abord, relecture indépendante, livraison v0.1.0 taguée dans <slug-projet>/. Reprend une construction interrompue. Pas pour faire évoluer un produit livré (→ factory:improve).
 argument-hint: "[chemin des specs, défaut project/specs/]"
 ---
@@ -15,16 +16,16 @@ Un seul agent à la fois : attends la fin de l'un avant de lancer le suivant, ca
 **Langue** : tout ce que tu écris à l'humain (questions, options, rapports) est en français, en phrases courtes et mots courants, sans jargon.
 
 ## Surveillance
-Tu n'attends jamais un agent sans le contrôler : un agent qui tourne a toujours sa surveillance, et tu reçois son état toutes les 5 min. Juste après chaque lancement ou reprise d'un agent, arrête la surveillance précédente (TaskStop) et démarre celle-ci avec l'outil Monitor (chargé via ToolSearch s'il est différé), `timeout_ms: 1800000` :
+Tu n'attends jamais un agent sans le contrôler : un agent qui tourne a toujours sa surveillance. Elle ne te réveille que pour une alerte : l'avancement, relevé toutes les 5 min, va seul sur la page de statut, que l'humain suit. Juste après chaque lancement ou reprise d'un agent, arrête la surveillance précédente (TaskStop) et démarre celle-ci avec l'outil Monitor (chargé via ToolSearch s'il est différé), `timeout_ms: 1800000` :
 ```
 bash <scripts>/surveillance.sh <slug-projet> <output_file>
 ```
 `<output_file>` : le chemin donné par le résultat de l'appel de l'agent (une reprise garde le même). Tant qu'il n'y a pas de plan, donc pas de slug : `project/factory` à la place de `<slug-projet>`. Ne lis jamais ce fichier toi-même : il est énorme, le script n'en sort que l'essentiel. Monitor indisponible : lance la même commande avec Bash en arrière-plan (`run_in_background`) ; tu ne recevras que les alertes.
 
 Chaque ligne reçue est un contrôle :
-- `ACTIF` : l'agent avance. Dis à l'humain où il en est en une ligne courte (agent, tâche, ce qui bouge), sans rien lancer d'autre. Un journal muet pendant plusieurs minutes avec une commande limitée en cours est normal : c'est une suite de tests. `FORMAT DU JOURNAL INCONNU` : signale-le une fois à l'humain (la détection des boucles ne marche plus), et continue.
+- `FORMAT DU JOURNAL INCONNU` : signale-le une fois à l'humain (la détection des boucles ne marche plus), et continue.
 - `SANS ACTIVITÉ`, `TOURNE EN ROND` : voir « Agent bloqué ». `DONNÉES DE TEST` : voir « Données de test ». La surveillance s'est arrêtée d'elle-même.
-- Monitor expiré (30 min) et agent encore en cours : relance-la.
+- Monitor expiré (30 min) et agent encore en cours : relance-la, sans rien dire à l'humain.
 
 Arrête-la (TaskStop) avant toute question à l'humain et dès que l'agent a fini, puis relance-la avec l'agent suivant. Une notification « waiting on its own background work » ne veut pas dire qu'il a fini : garde la surveillance et attends son rapport.
 
@@ -39,9 +40,9 @@ Arrête-la (TaskStop) avant toute question à l'humain et dès que l'agent a fin
 - `suivi.sh début build $ARGUMENTS` après l'étape 0, quand la construction continue (une construction interrompue reprend son suivi) ; donne aussitôt à l'humain, en une ligne, le chemin de la page de statut que renvoie sa ligne `PAGE:` (à ouvrir dans un navigateur, elle suit le suivi en direct) ;
 - `suivi.sh étape <id> en-cours "<agent · cible>"` à l'ouverture d'une étape et à chaque agent lancé ; en la quittant, `fait`, `ignorée` (rien à y faire), `bloquée` ou `échec`, avec la cause. Étapes : `specifier` (1), `stack` (2), `design` (3, ux-designer), `plan` (3, architect et contrôle du plan), `boucle` (4 ; son avancement en tâches se calcule seul), `suite` (5, avec l'allègement), `livraison` (5, version et tag) ;
 - `suivi.sh tâche T-nnn développement "developer"` à chaque lancement ou reprise du developer sur une tâche, et `suivi.sh tâche T-nnn relecture "reviewer"` avant chaque relecture ; les scripts posent seuls les autres phases (contrôles, correction) et la fin (faite, bloquée) ;
-- `suivi.sh attente "<sujet>"` juste avant chaque question à l'humain ; l'étape suivante remet le suivi en cours ;
+- `suivi.sh attente "<sujet>"` juste avant chaque question à l'humain ; l'étape suivante remet le suivi en cours. Toute la commande s'arrête en attendant sa réponse : envoie aussi, juste avant la question, une notification avec l'outil PushNotification (chargé via ToolSearch s'il est différé), en une ligne de moins de 200 caractères qui dit ce qu'on attend de lui (« factory improve : design à approuver, 2 parcours, maquettes dans project/factory/maquettes/ »). Notification non envoyée ou outil indisponible : continue sans rien dire ;
 - `suivi.sh message <info|alerte|erreur> "<texte>"` pour ce que tu signales à l'humain sans qu'un script l'ait écrit : agent relancé ou arrêté, Playwright indisponible, défauts du plan restants, données de test arbitrées ;
-- `suivi.sh fin <terminé|échec|arrêté> "<résumé en une ligne>"` avant le rapport final, ou quand tu t'arrêtes.
+- `suivi.sh fin <terminé|échec|arrêté> "<résumé en une ligne>"` avant le rapport final, ou quand tu t'arrêtes ; puis la même ligne en notification (PushNotification), précédée du nom de la commande.
 Un appel à `suivi.sh` qui échoue ne bloque jamais la construction : signale-le dans le rapport.
 
 Prompt d'appel d'un agent, rien d'autre (l'agent lit lui-même ce dont il a besoin) :
@@ -71,7 +72,7 @@ Si le rapport signale `STACK À VALIDER` ou `DONNÉES À ARBITRER` : lis ces seu
 ## 3. Design, puis plan
 `project/factory/plan.md` déjà écrit à l'étape 1 (rien à valider ni à concevoir) : passe au contrôle du plan.
 - `Interface:` en tête de `project/factory/spec.md` autre que `aucune`, et pas de `project/factory/design.md` : `ux-designer`, `Mode: build`.
-- Puis `architect`, `Note: prêt à planifier` : reprends l'architecte de l'étape 1 avec `SendMessage` (chargé via ToolSearch s'il est différé) pour qu'il ne relise pas les specs ; après une reprise de session, ou si la reprise échoue, appelle un agent neuf avec `Mode: build`.
+- Puis `architect`, `Note: prêt à planifier` : reprends l'architecte de l'étape 1 avec `SendMessage` (chargé via ToolSearch s'il est différé) pour qu'il ne relise pas les specs, si l'humain a validé la stack et qu'aucun design n'a été fait ; après le design (son contexte a expiré pendant l'attente : le reprendre coûte plus qu'un agent neuf), après une reprise de session, ou si la reprise échoue, appelle un agent neuf avec `Mode: build`.
 
 **Contrôle du plan** : `bash <scripts>/verifier-plan.sh`. `VERDICT: OK` : étape 4. Sinon, reprends l'architecte (`SendMessage`), `Corrections plan:` puis les lignes `DÉFAUT:`, et contrôle de nouveau ; deux passes au plus, puis continue en signalant les défauts restants dans le rapport final.
 
@@ -87,7 +88,7 @@ Si le rapport signale `STACK À VALIDER` ou `DONNÉES À ARBITRER` : lis ces seu
 D'abord la version : `bash <scripts>/version.sh aligner` écrit `0.1.0` dans les manifestes du produit (`package.json`, `Cargo.toml`, `pyproject.toml`, `pubspec.yaml` et leurs fichiers de verrouillage), à la place de la version mise par le squelette, et commite `chore(version)`. Les tâches n'ont passé que leur test de tâche : la suite complète tourne ici. `bash <scripts>/suite.sh`, avec Bash `run_in_background: true` : attends sa notification, sans sonder. Le script ne relance rien si la suite et le lint sont déjà verts sur HEAD (`déjà verte`) ; sa première ligne donne `SUITE:`, la durée, `BUDGET:` et la cible d'allègement.
 Rouge : traite l'échec comme une tâche de correction (une passe de la boucle, `developer`, `Note: corriger : <tests en échec>`, commit avec `bash <scripts>/commit-tache.sh - fix "<sujet>"`), puis réessaie une fois ; toujours rouge, ne tague pas et signale-le.
 
-**Budget** : `BUDGET: dépassé` et `bash <scripts>/compteur.sh allègement` qui répond `à-faire` : `architect`, `Mode: évolution`, `Note: alléger la suite : <durée> s, cible <cible> s` (durée et cible lues sur la ligne `SUITE:`), puis `bash <scripts>/compteur.sh allègement fait`, la boucle (étape 4) sur sa tâche, et de nouveau la suite complète. Déjà `fait`, ou toujours au-delà : continue et signale-le dans le rapport.
+**Budget** : `BUDGET: dépassé` et `bash <scripts>/compteur.sh allègement` qui répond `à-faire` : `architect`, `Mode: évolution`, `Note: alléger la suite : <durée> s, cible <cible> s` (durée et cible lues sur la ligne `SUITE:`), puis `bash <scripts>/compteur.sh allègement fait`, la boucle (étape 4) sur sa tâche, et de nouveau la suite complète. Déjà `fait`, ou toujours au-delà : continue et signale-le dans le rapport. `BUDGET: au palier` : la suite dépasse le budget, mais pas de plus de 10 % sa durée après le dernier allègement (le script la note) ; pas d'allègement, dis-le en une ligne dans le rapport.
 
 Vert : `git -C <slug-projet> tag v0.1.0`.
 

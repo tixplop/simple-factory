@@ -3,8 +3,11 @@
 # en arrière-plan (Bash run_in_background) : la suite peut durer plusieurs minutes.
 # Usage : suite.sh [--forcer]
 # Saute la suite si full-test.log est déjà vert sur HEAD avec un arbre propre (sauf --forcer).
-# Sortie : "SUITE: verte|rouge|déjà verte · durée: <s> s · BUDGET: ok|dépassé (plus de <seuil> s) · cible: <s> s",
+# Sortie : "SUITE: verte|rouge|déjà verte · durée: <s> s · BUDGET: ok|au palier (…)|dépassé (plus de <seuil> s) · cible: <s> s",
 # puis la fin du log. Budget : ligne "- Budget suite: <n> s" de plan.md (300 s par défaut).
+# Palier : une suite verte après un allègement (marque "Allègement de la suite: fait") mais encore au-delà du seuil
+# devient le palier ("Palier de la suite: <n> s", en tête de plan.md) ; une suite verte plus rapide l'abaisse,
+# une suite sous le seuil l'efface. Jusqu'à palier + 10 % : "au palier", pas de nouvel allègement.
 # Code de sortie : celui de la suite ou du lint (124 = limite de temps atteinte), 2 = erreur d'usage.
 D=$(cd "$(dirname "$0")" && pwd); . "$D/lib.sh"
 exiger_produit
@@ -17,10 +20,20 @@ h=$(git -C "$S" rev-parse --short HEAD)
 arbre=propre; [ -z "$(git -C "$S" status --porcelain)" ] || arbre=modifié
 
 verdict() { # durée, résultat
-  b=ok; [ "$1" -le $BUDGET ] || b="dépassé (plus de $BUDGET s)"
+  p=$(palier_s)
+  if [ "$1" -le $BUDGET ]; then b=ok
+  elif [ -n "$p" ] && [ "$1" -le $((p * 11 / 10)) ]; then b="au palier ($p s après le dernier allègement, + 10 %) : pas de nouvel allègement"
+  else b="dépassé (plus de $BUDGET s)"; fi
+  case "$2" in
+    verte | déjà*)
+      if [ "$1" -le $BUDGET ]; then [ -z "$p" ] || { sed -i.bak '/^Palier de la suite:/d' "$PLAN" && rm -f "$PLAN.bak"; }
+      elif grep -q '^Allègement de la suite: fait' "$PLAN" || { [ -n "$p" ] && [ "$1" -lt "$p" ]; }; then
+        awk -v l="Palier de la suite: $1 s ($(date +%F))" '/^Palier de la suite:/ {next} {print} NR == 1 {print l}' "$PLAN" >"$PLAN.tmp" && mv "$PLAN.tmp" "$PLAN"
+      fi ;;
+  esac
   echo "SUITE: $2 · durée: $1 s · BUDGET: $b · cible: $CIBLE s"
   case "$2" in rouge*) suivi message erreur "suite complète $2 sur $h ($1 s)" ;; *) suivi message info "suite complète $2 sur $h ($1 s)" ;; esac
-  [ "$b" = ok ] || suivi message alerte "budget de la suite dépassé : $1 s (plus de $BUDGET s)"
+  case "$b" in dépassé*) suivi message alerte "budget de la suite dépassé : $1 s (plus de $BUDGET s)" ;; esac
 }
 
 if [ "${1:-}" != --forcer ] && [ $arbre = propre ] && head -1 "$L" 2>/dev/null | grep -q "^commit: $h exit: 0 "; then

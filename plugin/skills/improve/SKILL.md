@@ -1,5 +1,6 @@
 ---
 name: improve
+model: sonnet
 description: Fait évoluer ou corrige de façon autonome un produit déjà livré à partir de propositions en langage naturel (une phrase suffit, plusieurs séparées par « ; ») - mise à jour de la spec, maquettes et parcours d'exemple soumis à approbation si l'interface change, tests d'abord, relecture indépendante, non-régression. Commite chaque tâche en local, sans taguer ni pousser : la livraison se fait à la demande avec factory:release. Pour ajouter, modifier, corriger. Pas pour la première construction (→ factory:build).
 argument-hint: "<proposition> [; autre…]"
 ---
@@ -39,7 +40,7 @@ Note: <une ligne si besoin>
 Au premier appel d'une évolution (pas de reprise) : `bash <scripts>/archiver-plan.sh` (les tâches faites et bloquées partent dans `plan-archive.md`). Puis `architect`, `Mode: évolution`, `Note:` = les propositions, verbatim.
 S'il signale `STACK À VALIDER` ou `DONNÉES À ARBITRER` : validation humaine comme dans `/factory:build` (étape 2).
 S'il signale `DESIGN REQUIS: REQ-…` : `ux-designer`, `Mode: évolution`, `Cibles:` = ces REQ. Garde son identifiant, puis validation du design (étape 1 bis).
-S'il s'est arrêté pour l'une de ces raisons, une fois la stack et les données validées et le design approuvé : reprends le même architecte avec `SendMessage`, `Note: prêt à planifier` (agent neuf avec `Mode: évolution` si la reprise échoue).
+S'il s'est arrêté pour l'une de ces raisons, une fois la stack et les données validées et le design approuvé : sans design, reprends le même architecte avec `SendMessage`, `Note: prêt à planifier` (agent neuf avec `Mode: évolution` si la reprise échoue) ; après un design, appelle un `architect` neuf, `Mode: évolution`, `Note: prêt à planifier, REQ-…` (ligne `REQ:` de la proposition) : son contexte a expiré pendant le design et l'approbation, le reprendre coûterait plus qu'un agent neuf.
 Consigne le bump qu'il donne : `bash <scripts>/bump.sh <patch|minor|major>` (garde le plus fort si des évolutions ne sont pas encore livrées). Puis le contrôle du plan, comme dans `/factory:build` (étape 3) : `bash <scripts>/verifier-plan.sh`.
 
 ## 1 bis. Approbation du design

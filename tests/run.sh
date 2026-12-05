@@ -209,6 +209,25 @@ if t suite; then projet su
   sed -i 's/^- Limite données de test: 3 Go/&\n- Budget suite: 400 s/' project/factory/plan.md
   lancer "$X/suite.sh"
   verifier "budget du projet : 340 s sous 440 s, cible 320 s" 'echo "$sortie" | grep -q "BUDGET: ok · cible: 320 s"'
+  sed -i 's/^- Budget suite: 400 s/- Budget suite: 300 s/' project/factory/plan.md
+  "$X/suite.sh" >/dev/null
+  verifier "dépassé sans allègement fait : pas de palier" '! grep -q "^Palier" project/factory/plan.md'
+  "$X/compteur.sh" allègement fait >/dev/null
+  lancer "$X/suite.sh"
+  verifier "après allègement, encore au-delà : palier noté" 'echo "$sortie" | grep -q "BUDGET: dépassé" && grep -q "^Palier de la suite: 340 s" project/factory/plan.md && [ "$(grep -c "^Palier" project/factory/plan.md)" = 1 ]'
+  "$X/archiver-plan.sh" >/dev/null
+  sed -i '1s/durée: [0-9]* s/durée: 370 s/' project/factory/full-test.log
+  lancer "$X/suite.sh"
+  verifier "évolution suivante, sous palier + 10 % : pas de nouvel allègement, palier gardé" 'echo "$sortie" | grep -q "BUDGET: au palier (340 s" && grep -q "^Palier de la suite: 340 s" project/factory/plan.md'
+  sed -i '1s/durée: [0-9]* s/durée: 380 s/' project/factory/full-test.log
+  lancer "$X/suite.sh"
+  verifier "au-delà de palier + 10 % : dépassé" 'echo "$sortie" | grep -q "BUDGET: dépassé (plus de 330 s)"'
+  sed -i '1s/durée: [0-9]* s/durée: 335 s/' project/factory/full-test.log
+  "$X/suite.sh" >/dev/null
+  verifier "suite verte plus rapide : palier abaissé" 'grep -q "^Palier de la suite: 335 s" project/factory/plan.md && [ "$(grep -c "^Palier" project/factory/plan.md)" = 1 ]'
+  sed -i '1s/durée: [0-9]* s/durée: 200 s/' project/factory/full-test.log
+  "$X/suite.sh" >/dev/null
+  verifier "sous le seuil : palier effacé" '! grep -q "^Palier" project/factory/plan.md'
 fi
 
 if t etat; then projet et
@@ -363,6 +382,8 @@ if t surveillance; then projet sv
   verifier "tourne en rond" 'echo "$sortie" | grep -q "TOURNE EN ROND : 6 fois de suite : Bash"'
   echo '{"message":{"role":"assistant","content":[{"type":"tool_use","id":"t","name":"Read","input":{"file_path":"x"}}]}}' >>"$J"
   lancer env SURVEILLANCE_PAS=0.01 timeout 3 "$X/surveillance.sh" demo "$J"
+  verifier "relevé actif muet : l'orchestrateur n'est réveillé que par les alertes" '[ -z "$sortie" ]'
+  lancer env SURVEILLANCE_PAS=0.01 SURVEILLANCE_RELEVES=sortie timeout 3 "$X/surveillance.sh" demo "$J"
   verifier "actif, sans dépendre du champ caller" 'echo "$sortie" | head -1 | grep -q "ACTIF : +7 appels d.outils (dernier : Read)"'
   echo '{"message":{"role":"assistant","content":[{"name":"Bash","type":"tool_use"}]}}' >"$TMP/autre.jsonl"
   lancer env SURVEILLANCE_PAS=0.01 timeout 3 "$X/surveillance.sh" demo "$TMP/autre.jsonl"
@@ -373,7 +394,7 @@ if t surveillance; then projet sv
   verifier "un timeout d'un autre dossier ne masque pas le silence" 'echo "$sortie" | grep -q "SANS ACTIVITÉ"'
   (cd demo && exec timeout -k 1 30 sleep 30) & b=$!
   sleep 0.3
-  lancer env SURVEILLANCE_PAS=0.01 SURVEILLANCE_SILENCE=0 timeout 3 "$X/surveillance.sh" demo "$TMP/absent.jsonl"
+  lancer env SURVEILLANCE_PAS=0.01 SURVEILLANCE_SILENCE=0 SURVEILLANCE_RELEVES=sortie timeout 3 "$X/surveillance.sh" demo "$TMP/absent.jsonl"
   verifier "un timeout du projet compte comme commande en cours" 'echo "$sortie" | head -1 | grep -q "commande limitée en cours : oui"'
   kill $a $b 2>/dev/null; wait 2>/dev/null
 fi

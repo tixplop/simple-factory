@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Surveille un agent de la factory. Chaque ligne écrite réveille l'orchestrateur (outil Monitor) :
-# un relevé ACTIF toutes les 5 min ; une alerte dès qu'il y a un problème, puis le script s'arrête.
+# Surveille un agent de la factory. Chaque ligne écrite réveille l'orchestrateur (outil Monitor) : il n'en
+# reçoit que les alertes, dès qu'il y a un problème, puis le script s'arrête. Le relevé ACTIF, toutes les 5 min,
+# ne va que dans suivis/suivi.json (page de statut) : réveiller l'orchestrateur pour lui coûterait un tour
+# sur tout son contexte. SURVEILLANCE_RELEVES=sortie l'écrit aussi sur la sortie (tests).
 # Usage : surveillance.sh <slug-projet> [output_file de l'agent]
 # Sans journal lisible, seuls les fichiers modifiés servent de signal d'activité.
 S=$1
@@ -20,7 +22,7 @@ modifies() { find "$S" project/factory -path '*/.git' -prune -o -path project/fa
 
 # signaler <ligne> [alerte] : la ligne pour l'orchestrateur, puis dans suivis/suivi.json s'il existe (alerte, ou relevé d'activité).
 signaler() {
-  echo "$1"
+  [ -n "${2:-}" ] || [ "${SURVEILLANCE_RELEVES:-}" = sortie ] && echo "$1"
   [ -f project/factory/suivis/suivi.json ] || return 0
   if [ -n "${2:-}" ]; then a=(message alerte "surveillance : $1"); else a=(activité "$1"); fi
   SUIVI_SOURCE=surveillance bash "$(dirname "$0")/suivi.sh" "${a[@]}" >/dev/null 2>&1
@@ -46,6 +48,7 @@ en_cours() {
 
 avant=0
 tours=0
+inconnu=non
 while :; do
   sleep "$PAS"
 
@@ -78,8 +81,11 @@ while :; do
   total=$(printf '%s\n' "$liste" | grep -c .)
   dernier=$(printf '%s\n' "$liste" | tail -1 | cut -d' ' -f1)
   format=""
-  [ "$total" = 0 ] && grep -q '"type":"tool_use"' "$J" 2>/dev/null &&
+  if [ "$total" = 0 ] && grep -q '"type":"tool_use"' "$J" 2>/dev/null; then
     format=" ; FORMAT DU JOURNAL INCONNU : appels illisibles, TOURNE EN ROND ne peut plus être détecté"
+    [ "$inconnu" = oui ] || [ "${SURVEILLANCE_RELEVES:-}" = sortie ] || echo "FORMAT DU JOURNAL INCONNU : appels illisibles, TOURNE EN ROND ne peut plus être détecté"
+    inconnu=oui
+  fi
   signaler "ACTIF : +$((total > avant ? total - avant : 0)) appels d'outils (dernier : ${dernier:-aucun}), journal muet depuis $muet min, $(modifies 5 | wc -l | tr -d ' ') fichiers modifiés en 5 min, commande limitée en cours : $encours$format"
   avant=$total
 done

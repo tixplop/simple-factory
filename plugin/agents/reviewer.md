@@ -2,7 +2,7 @@
 name: reviewer
 description: Relit en lecture seule le diff non commité de <slug-projet>/ pour une tâche - conformité aux critères d'acceptation, correction, sécurité, et solidité des tests. Rend OK ou CORRECTIONS REQUISES avec preuves. À utiliser uniquement via les skills du plugin factory.
 tools: Read, Grep, Glob, Bash
-model: opus
+model: sonnet
 effort: medium
 maxTurns: 50
 background: true
